@@ -20,11 +20,24 @@ import TelemetryDeck
 public class LolayTelemetryDeckTracker: LolayBaseTracker {
     private var storedGlobalParameters: [String: String] = [:]
 
+    /// The value TelemetryDeck stamps on every signal as `isTestMode`, read back from
+    /// the SDK configuration after any override. Maps to the SDK's `testMode`.
+    public let isTestMode: Bool
+
+    /// - Parameter isTestMode: `nil` keeps TelemetryDeck's default (test mode in Debug,
+    ///   live in Release). Pass `true` to mark TestFlight or internal builds as test
+    ///   traffic, or `false` to force live signals from a Debug build. Maps to the SDK's
+    ///   `testMode`.
     public init(appID: String,
                 naming: LolayTrackerNamingStrategy = LolayDotNotationNaming(),
-                globalScope: LolayTrackerScope? = nil) {
-        super.init(naming: naming, globalScope: globalScope)
+                globalScope: LolayTrackerScope? = nil,
+                isTestMode: Bool? = nil) {
         let config = TelemetryDeck.Config(appID: appID)
+        if let isTestMode {
+            config.testMode = isTestMode
+        }
+        self.isTestMode = config.testMode
+        super.init(naming: naming, globalScope: globalScope)
         TelemetryDeck.initialize(config: config)
     }
 
