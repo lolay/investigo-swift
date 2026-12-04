@@ -22,6 +22,10 @@ public class LolayTelemetryDeckTracker: LolayBaseTracker {
 
     /// The value TelemetryDeck stamps on every signal as `isTestMode`, read back from
     /// the SDK configuration after any override. Maps to the SDK's `testMode`.
+    ///
+    /// TelemetryDeck keeps one global configuration, so the last tracker initialized
+    /// wins. Create a single `LolayTelemetryDeckTracker` per process; a second one with
+    /// a different value changes what the first one's signals carry.
     public let isTestMode: Bool
 
     /// - Parameter isTestMode: `nil` keeps TelemetryDeck's default (test mode in Debug,

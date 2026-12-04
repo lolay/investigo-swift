@@ -50,11 +50,15 @@ struct LolayTelemetryDeckTrackerTests {
         #expect(name == "App.Search.Result.opened")
     }
 
-    // Asserts the SDK's DEBUG default; the test target builds Debug, so this
-    // would flip to false in a Release test run.
+    // The SDK defaults to test mode under DEBUG and live otherwise.
     @Test func testModeDefaultsToSDKBehavior() {
+        #if DEBUG
+        let expectedDefault = true
+        #else
+        let expectedDefault = false
+        #endif
         let tracker = LolayTelemetryDeckTracker(appID: Self.dummyAppID)
-        #expect(tracker.isTestMode == true)
+        #expect(tracker.isTestMode == expectedDefault)
     }
 
     @Test func testModeOverrideTrue() {
