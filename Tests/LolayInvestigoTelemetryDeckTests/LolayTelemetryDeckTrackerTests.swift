@@ -16,7 +16,8 @@
 
 import Foundation
 import Testing
-@testable import LolayInvestigo
+import LolayInvestigo
+@testable import LolayInvestigoTelemetryDeck
 
 @Suite("LolayTelemetryDeckTracker")
 struct LolayTelemetryDeckTrackerTests {

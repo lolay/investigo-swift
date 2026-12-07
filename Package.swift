@@ -28,21 +28,59 @@ let package = Package(
         .macCatalyst(.v26),
         .macOS(.v26)
     ],
+    // One product per vendor, so an app links only the SDKs it uses. The vendor packages
+    // are still resolved for every consumer, but a product nobody depends on is never built.
     products: [
         .library(
             name: "LolayInvestigo",
             targets: ["LolayInvestigo"]),
+        .library(
+            name: "LolayInvestigoFirebase",
+            targets: ["LolayInvestigoFirebase"]),
+        .library(
+            name: "LolayInvestigoTelemetryDeck",
+            targets: ["LolayInvestigoTelemetryDeck"]),
     ],
-    // No third-party dependencies, by design: an app adds the vendor SDKs it uses and
-    // hands each vendor tracker a client that forwards to that SDK.
-    dependencies: [],
+    dependencies: [
+        .package(
+            url: "https://github.com/firebase/firebase-ios-sdk.git",
+            .upToNextMajor(from: "12.0.0")
+        ),
+        .package(
+            url: "https://github.com/TelemetryDeck/SwiftSDK.git",
+            .upToNextMajor(from: "2.0.0")
+        )
+    ],
     targets: [
         .target(
             name: "LolayInvestigo"
         ),
+        .target(
+            name: "LolayInvestigoFirebase",
+            dependencies: [
+                "LolayInvestigo",
+                .product(name: "FirebaseAnalytics", package: "firebase-ios-sdk"),
+                .product(name: "FirebaseCrashlytics", package: "firebase-ios-sdk")
+            ]
+        ),
+        .target(
+            name: "LolayInvestigoTelemetryDeck",
+            dependencies: [
+                "LolayInvestigo",
+                .product(name: "TelemetryDeck", package: "SwiftSDK")
+            ]
+        ),
         .testTarget(
             name: "LolayInvestigoTests",
             dependencies: ["LolayInvestigo"]
+        ),
+        .testTarget(
+            name: "LolayInvestigoFirebaseTests",
+            dependencies: ["LolayInvestigo", "LolayInvestigoFirebase"]
+        ),
+        .testTarget(
+            name: "LolayInvestigoTelemetryDeckTests",
+            dependencies: ["LolayInvestigo", "LolayInvestigoTelemetryDeck"]
         ),
     ],
     swiftLanguageModes: [.v6]

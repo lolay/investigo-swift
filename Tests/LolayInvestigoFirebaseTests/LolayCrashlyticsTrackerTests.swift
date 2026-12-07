@@ -16,7 +16,8 @@
 
 import Foundation
 import Testing
-@testable import LolayInvestigo
+import LolayInvestigo
+@testable import LolayInvestigoFirebase
 
 @Suite("LolayCrashlyticsTracker")
 struct LolayCrashlyticsTrackerTests {

@@ -15,90 +15,88 @@
 //
 
 import Foundation
+import FirebaseCrashlytics
+import LolayInvestigo
 
-/// Sends events to Firebase Analytics through a ``LolayFirebaseAnalyticsClient`` the app provides.
-///
-/// The app configures Firebase (`FirebaseApp.configure()`) before creating the tracker.
-public class LolayFirebaseTracker: LolayBaseTracker {
-    // Same values as FirebaseAnalytics' Self.screenViewEvent, Self.screenNameParameter
-    // and Self.valueParameter, which this package can no longer import.
-    private static let screenViewEvent = "screen_view"
-    private static let screenNameParameter = "screen_name"
-    private static let valueParameter = "value"
-
-    private let client: any LolayFirebaseAnalyticsClient
-
-    public init(client: any LolayFirebaseAnalyticsClient,
-                naming: LolayTrackerNamingStrategy = LolaySnakeCaseNaming(),
-                globalScope: LolayTrackerScope? = nil) {
-        self.client = client
+public class LolayCrashlyticsTracker: LolayBaseTracker {
+    override public init(naming: LolayTrackerNamingStrategy = LolaySnakeCaseNaming(),
+                         globalScope: LolayTrackerScope? = nil) {
         super.init(naming: naming, globalScope: globalScope)
     }
 
     // MARK: - Identity & global parameters
 
     override public func setIdentifier(_ identifier: String) {
-        client.setUserID(identifier)
+        Crashlytics.crashlytics().setUserID(identifier)
     }
 
     override public func setGlobalParameters(_ globalParameters: [String: String]) {
+        let crashlytics = Crashlytics.crashlytics()
         for (key, value) in globalParameters {
-            client.setUserProperty(value, forName: key)
+            crashlytics.setCustomValue(value, forKey: key)
         }
     }
 
     override public func setGlobalParameter(_ value: String, forKey key: String) {
-        client.setUserProperty(value, forName: key)
+        Crashlytics.crashlytics().setCustomValue(value, forKey: key)
     }
 
     override public func removeGlobalParameterForKey(_ key: String) {
-        client.setUserProperty(nil, forName: key)
+        Crashlytics.crashlytics().setCustomValue("", forKey: key)
     }
 
     // MARK: - Flat string event API
 
     override public func logEvent(_ name: String) {
-        client.logEvent(name, parameters: nil)
+        Crashlytics.crashlytics().log(name)
     }
 
     override public func logEvent(_ name: String, withDictionary dictionary: [String: String]) {
-        client.logEvent(name, parameters: dictionary)
+        Crashlytics.crashlytics().log(name + " " + dictionary.description)
     }
 
     // MARK: - Deprecated
 
     @available(*, deprecated, message: "Use logEvent(scope:action:) with a screen scope instead")
     override public func logPage(_ name: String) {
-        client.logEvent(Self.screenViewEvent, parameters: [Self.screenNameParameter: name + "_page"])
+        Crashlytics.crashlytics().log(name + "-page")
     }
 
     @available(*, deprecated, message: "Use logEvent(scope:action:parameters:) with a screen scope instead")
     override public func logPage(_ name: String, withDictionary dictionary: [String: String]) {
-        let parameters = dictionary.merging([Self.screenNameParameter: name + "_page"]) { _, new in new }
-        client.logEvent(Self.screenViewEvent, parameters: parameters)
+        Crashlytics.crashlytics().log(name + "-page" + " " + dictionary.description)
+    }
+
+    // MARK: - Error logging
+
+    override public func logError(_ error: Error) {
+        Crashlytics.crashlytics().record(error: error)
+    }
+
+    override public func logError(_ error: NSError) {
+        Crashlytics.crashlytics().record(error: error)
     }
 
     // MARK: - Structured scope + action API
 
     override public func logEvent(scope: LolayTrackerScope, action: String) {
         let name = resolveEventName(scope: scope, action: action)
-        client.logEvent(name, parameters: nil)
+        Crashlytics.crashlytics().log(name)
     }
 
     override public func logEvent(scope: LolayTrackerScope, action: String,
                                   parameters: [String: String]) {
         let name = resolveEventName(scope: scope, action: action)
-        client.logEvent(name, parameters: parameters)
+        Crashlytics.crashlytics().log(name + " " + parameters.description)
     }
 
     override public func logEvent(scope: LolayTrackerScope, action: String,
                                   parameters: [String: String], numericValue: Double?) {
         let name = resolveEventName(scope: scope, action: action)
         if let numericValue {
-            let merged = parameters.merging([Self.valueParameter: String(numericValue)]) { existing, _ in existing }
-            client.logEvent(name, parameters: merged)
+            Crashlytics.crashlytics().log(name + " " + parameters.description + " numericValue=\(numericValue)")
         } else {
-            client.logEvent(name, parameters: parameters)
+            Crashlytics.crashlytics().log(name + " " + parameters.description)
         }
     }
 }

@@ -16,7 +16,8 @@
 
 #if canImport(FirebaseAnalytics)
 import Testing
-@testable import LolayInvestigo
+import LolayInvestigo
+@testable import LolayInvestigoFirebase
 
 @Suite("LolayFirebaseTracker")
 struct LolayFirebaseTrackerTests {
