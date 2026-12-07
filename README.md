@@ -12,10 +12,12 @@ The package ships one product per vendor, so an app links only the SDKs it uses.
 | `LolayInvestigoFirebase` | `LolayFirebaseTracker`, `LolayCrashlyticsTracker` | Firebase Analytics, Firebase Crashlytics |
 | `LolayInvestigoTelemetryDeck` | `LolayTelemetryDeckTracker` | TelemetryDeck |
 
-The vendor products include the core, so `import LolayInvestigoTelemetryDeck` is enough
-for TelemetryDeck alone; add `import LolayInvestigo` when you also use a core tracker such
-as `LolayMultipleTracker`. SwiftPM still downloads every vendor package when it resolves
-Investigo, but it only builds and links the products a target depends on.
+The vendor products include the core, so depending on `LolayInvestigoTelemetryDeck` alone
+is enough. Import both modules where you use a vendor tracker (`import LolayInvestigo` and
+`import LolayInvestigoTelemetryDeck`): the shared tracker API is declared in the core, and
+projects with Swift's MemberImportVisibility feature on need that import to call it. SwiftPM
+still downloads every vendor package when it resolves Investigo, but it only builds and
+links the products a target depends on.
 
 With XcodeGen, list the products each target needs:
 
@@ -47,6 +49,7 @@ in Release builds. A Release build that isn't production (TestFlight, ad hoc, in
 would send live signals, so pass `isTestMode` to override. `nil` keeps the SDK default.
 
 ```swift
+import LolayInvestigo
 import LolayInvestigoTelemetryDeck
 
 let isTestFlight = Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
@@ -68,8 +71,8 @@ tracker APIs are unchanged.
 
 1. Depend on `LolayInvestigoFirebase` and/or `LolayInvestigoTelemetryDeck` alongside,
    or instead of, `LolayInvestigo`.
-2. Add `import LolayInvestigoFirebase` or `import LolayInvestigoTelemetryDeck` in the
-   files that create those trackers.
+2. Add `import LolayInvestigoFirebase` or `import LolayInvestigoTelemetryDeck` next to
+   the existing `import LolayInvestigo` in the files that create those trackers.
 
 An app that used only `LolayOSLogTracker` changes nothing and stops linking Firebase and
 TelemetryDeck.
