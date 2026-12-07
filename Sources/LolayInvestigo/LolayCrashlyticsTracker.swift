@@ -15,87 +15,92 @@
 //
 
 import Foundation
-import FirebaseCrashlytics
 
+/// Sends breadcrumbs and errors to Crashlytics through a ``LolayCrashlyticsClient`` the app provides.
+///
+/// The app configures Firebase (`FirebaseApp.configure()`) before creating the tracker.
 public class LolayCrashlyticsTracker: LolayBaseTracker {
-    override public init(naming: LolayTrackerNamingStrategy = LolaySnakeCaseNaming(),
-                         globalScope: LolayTrackerScope? = nil) {
+    private let client: any LolayCrashlyticsClient
+
+    public init(client: any LolayCrashlyticsClient,
+                naming: LolayTrackerNamingStrategy = LolaySnakeCaseNaming(),
+                globalScope: LolayTrackerScope? = nil) {
+        self.client = client
         super.init(naming: naming, globalScope: globalScope)
     }
 
     // MARK: - Identity & global parameters
 
     override public func setIdentifier(_ identifier: String) {
-        Crashlytics.crashlytics().setUserID(identifier)
+        client.setUserID(identifier)
     }
 
     override public func setGlobalParameters(_ globalParameters: [String: String]) {
-        let crashlytics = Crashlytics.crashlytics()
         for (key, value) in globalParameters {
-            crashlytics.setCustomValue(value, forKey: key)
+            client.setCustomValue(value, forKey: key)
         }
     }
 
     override public func setGlobalParameter(_ value: String, forKey key: String) {
-        Crashlytics.crashlytics().setCustomValue(value, forKey: key)
+        client.setCustomValue(value, forKey: key)
     }
 
     override public func removeGlobalParameterForKey(_ key: String) {
-        Crashlytics.crashlytics().setCustomValue("", forKey: key)
+        client.setCustomValue("", forKey: key)
     }
 
     // MARK: - Flat string event API
 
     override public func logEvent(_ name: String) {
-        Crashlytics.crashlytics().log(name)
+        client.log(name)
     }
 
     override public func logEvent(_ name: String, withDictionary dictionary: [String: String]) {
-        Crashlytics.crashlytics().log(name + " " + dictionary.description)
+        client.log(name + " " + dictionary.description)
     }
 
     // MARK: - Deprecated
 
     @available(*, deprecated, message: "Use logEvent(scope:action:) with a screen scope instead")
     override public func logPage(_ name: String) {
-        Crashlytics.crashlytics().log(name + "-page")
+        client.log(name + "-page")
     }
 
     @available(*, deprecated, message: "Use logEvent(scope:action:parameters:) with a screen scope instead")
     override public func logPage(_ name: String, withDictionary dictionary: [String: String]) {
-        Crashlytics.crashlytics().log(name + "-page" + " " + dictionary.description)
+        client.log(name + "-page" + " " + dictionary.description)
     }
 
     // MARK: - Error logging
 
     override public func logError(_ error: Error) {
-        Crashlytics.crashlytics().record(error: error)
+        client.record(error: error)
     }
 
     override public func logError(_ error: NSError) {
-        Crashlytics.crashlytics().record(error: error)
+        client.record(error: error)
     }
 
     // MARK: - Structured scope + action API
 
     override public func logEvent(scope: LolayTrackerScope, action: String) {
         let name = resolveEventName(scope: scope, action: action)
-        Crashlytics.crashlytics().log(name)
+        client.log(name)
     }
 
     override public func logEvent(scope: LolayTrackerScope, action: String,
                                   parameters: [String: String]) {
         let name = resolveEventName(scope: scope, action: action)
-        Crashlytics.crashlytics().log(name + " " + parameters.description)
+        client.log(name + " " + parameters.description)
     }
 
     override public func logEvent(scope: LolayTrackerScope, action: String,
                                   parameters: [String: String], numericValue: Double?) {
         let name = resolveEventName(scope: scope, action: action)
         if let numericValue {
-            Crashlytics.crashlytics().log(name + " " + parameters.description + " numericValue=\(numericValue)")
+            client.log(name + " " + parameters.description + " numericValue=\(numericValue)")
         } else {
-            Crashlytics.crashlytics().log(name + " " + parameters.description)
+            client.log(name + " " + parameters.description)
         }
     }
 }

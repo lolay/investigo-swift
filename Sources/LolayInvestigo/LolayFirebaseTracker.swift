@@ -14,81 +14,91 @@
 //  limitations under the License.
 //
 
-// FirebaseAnalytics ships only for iOS, macOS, Mac Catalyst and tvOS.
-#if canImport(FirebaseAnalytics)
-import FirebaseAnalytics
+import Foundation
 
+/// Sends events to Firebase Analytics through a ``LolayFirebaseAnalyticsClient`` the app provides.
+///
+/// The app configures Firebase (`FirebaseApp.configure()`) before creating the tracker.
 public class LolayFirebaseTracker: LolayBaseTracker {
-    override public init(naming: LolayTrackerNamingStrategy = LolaySnakeCaseNaming(),
-                         globalScope: LolayTrackerScope? = nil) {
+    // Same values as FirebaseAnalytics' Self.screenViewEvent, Self.screenNameParameter
+    // and Self.valueParameter, which this package can no longer import.
+    private static let screenViewEvent = "screen_view"
+    private static let screenNameParameter = "screen_name"
+    private static let valueParameter = "value"
+
+    private let client: any LolayFirebaseAnalyticsClient
+
+    public init(client: any LolayFirebaseAnalyticsClient,
+                naming: LolayTrackerNamingStrategy = LolaySnakeCaseNaming(),
+                globalScope: LolayTrackerScope? = nil) {
+        self.client = client
         super.init(naming: naming, globalScope: globalScope)
     }
 
     // MARK: - Identity & global parameters
 
     override public func setIdentifier(_ identifier: String) {
-        Analytics.setUserID(identifier)
+        client.setUserID(identifier)
     }
 
     override public func setGlobalParameters(_ globalParameters: [String: String]) {
         for (key, value) in globalParameters {
-            Analytics.setUserProperty(value, forName: key)
+            client.setUserProperty(value, forName: key)
         }
     }
 
     override public func setGlobalParameter(_ value: String, forKey key: String) {
-        Analytics.setUserProperty(value, forName: key)
+        client.setUserProperty(value, forName: key)
     }
 
     override public func removeGlobalParameterForKey(_ key: String) {
-        Analytics.setUserProperty(nil, forName: key)
+        client.setUserProperty(nil, forName: key)
     }
 
     // MARK: - Flat string event API
 
     override public func logEvent(_ name: String) {
-        Analytics.logEvent(name, parameters: nil)
+        client.logEvent(name, parameters: nil)
     }
 
     override public func logEvent(_ name: String, withDictionary dictionary: [String: String]) {
-        Analytics.logEvent(name, parameters: dictionary)
+        client.logEvent(name, parameters: dictionary)
     }
 
     // MARK: - Deprecated
 
     @available(*, deprecated, message: "Use logEvent(scope:action:) with a screen scope instead")
     override public func logPage(_ name: String) {
-        Analytics.logEvent(AnalyticsEventScreenView, parameters: [AnalyticsParameterScreenName: name + "_page"])
+        client.logEvent(Self.screenViewEvent, parameters: [Self.screenNameParameter: name + "_page"])
     }
 
     @available(*, deprecated, message: "Use logEvent(scope:action:parameters:) with a screen scope instead")
     override public func logPage(_ name: String, withDictionary dictionary: [String: String]) {
-        let parameters = dictionary.merging([AnalyticsParameterScreenName: name + "_page"]) { _, new in new }
-        Analytics.logEvent(AnalyticsEventScreenView, parameters: parameters)
+        let parameters = dictionary.merging([Self.screenNameParameter: name + "_page"]) { _, new in new }
+        client.logEvent(Self.screenViewEvent, parameters: parameters)
     }
 
     // MARK: - Structured scope + action API
 
     override public func logEvent(scope: LolayTrackerScope, action: String) {
         let name = resolveEventName(scope: scope, action: action)
-        Analytics.logEvent(name, parameters: nil)
+        client.logEvent(name, parameters: nil)
     }
 
     override public func logEvent(scope: LolayTrackerScope, action: String,
                                   parameters: [String: String]) {
         let name = resolveEventName(scope: scope, action: action)
-        Analytics.logEvent(name, parameters: parameters)
+        client.logEvent(name, parameters: parameters)
     }
 
     override public func logEvent(scope: LolayTrackerScope, action: String,
                                   parameters: [String: String], numericValue: Double?) {
         let name = resolveEventName(scope: scope, action: action)
         if let numericValue {
-            let merged = parameters.merging([AnalyticsParameterValue: String(numericValue)]) { existing, _ in existing }
-            Analytics.logEvent(name, parameters: merged)
+            let merged = parameters.merging([Self.valueParameter: String(numericValue)]) { existing, _ in existing }
+            client.logEvent(name, parameters: merged)
         } else {
-            Analytics.logEvent(name, parameters: parameters)
+            client.logEvent(name, parameters: parameters)
         }
     }
 }
-#endif

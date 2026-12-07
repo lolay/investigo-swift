@@ -15,40 +15,25 @@
 //
 
 import Foundation
-import TelemetryDeck
 
+/// Sends events to TelemetryDeck through a ``LolayTelemetryDeckClient`` the app provides.
+///
+/// The app initializes the TelemetryDeck SDK (app ID, test mode) before creating the tracker.
 public class LolayTelemetryDeckTracker: LolayBaseTracker {
+    private let client: any LolayTelemetryDeckClient
     private var storedGlobalParameters: [String: String] = [:]
 
-    /// The value TelemetryDeck stamps on every signal as `isTestMode`, read back from
-    /// the SDK configuration after any override. Maps to the SDK's `testMode`.
-    ///
-    /// TelemetryDeck keeps one global configuration, so the last tracker initialized
-    /// wins. Create a single `LolayTelemetryDeckTracker` per process; a second one with
-    /// a different value changes what the first one's signals carry.
-    public let isTestMode: Bool
-
-    /// - Parameter isTestMode: `nil` keeps TelemetryDeck's default (test mode in Debug,
-    ///   live in Release). Pass `true` to mark TestFlight or internal builds as test
-    ///   traffic, or `false` to force live signals from a Debug build. Maps to the SDK's
-    ///   `testMode`.
-    public init(appID: String,
+    public init(client: any LolayTelemetryDeckClient,
                 naming: LolayTrackerNamingStrategy = LolayDotNotationNaming(),
-                globalScope: LolayTrackerScope? = nil,
-                isTestMode: Bool? = nil) {
-        let config = TelemetryDeck.Config(appID: appID)
-        if let isTestMode {
-            config.testMode = isTestMode
-        }
-        self.isTestMode = config.testMode
+                globalScope: LolayTrackerScope? = nil) {
+        self.client = client
         super.init(naming: naming, globalScope: globalScope)
-        TelemetryDeck.initialize(config: config)
     }
 
     // MARK: - Identity
 
     override public func setIdentifier(_ identifier: String) {
-        TelemetryDeck.updateDefaultUserID(to: identifier)
+        client.updateDefaultUserID(to: identifier)
     }
 
     // MARK: - Global parameters
@@ -72,39 +57,39 @@ public class LolayTelemetryDeckTracker: LolayBaseTracker {
     // MARK: - Flat string event API
 
     override public func logEvent(_ name: String) {
-        TelemetryDeck.signal(name, parameters: mergedParameters())
+        client.signal(name, parameters: mergedParameters(), floatValue: nil)
     }
 
     override public func logEvent(_ name: String, withDictionary dictionary: [String: String]) {
-        TelemetryDeck.signal(name, parameters: mergedParameters(dictionary))
+        client.signal(name, parameters: mergedParameters(dictionary), floatValue: nil)
     }
 
     // MARK: - Deprecated
 
     @available(*, deprecated, message: "Use logEvent(scope:action:) with a screen scope instead")
     override public func logPage(_ name: String) {
-        TelemetryDeck.signal(name + ".page", parameters: mergedParameters())
+        client.signal(name + ".page", parameters: mergedParameters(), floatValue: nil)
     }
 
     @available(*, deprecated, message: "Use logEvent(scope:action:parameters:) with a screen scope instead")
     override public func logPage(_ name: String, withDictionary dictionary: [String: String]) {
-        TelemetryDeck.signal(name + ".page", parameters: mergedParameters(dictionary))
+        client.signal(name + ".page", parameters: mergedParameters(dictionary), floatValue: nil)
     }
 
     // MARK: - Error logging
 
     override public func logError(_ error: Error) {
-        TelemetryDeck.signal("error", parameters: mergedParameters([
+        client.signal("error", parameters: mergedParameters([
             "errorDescription": error.localizedDescription
-        ]))
+        ]), floatValue: nil)
     }
 
     override public func logError(_ error: NSError) {
-        TelemetryDeck.signal("error", parameters: mergedParameters([
+        client.signal("error", parameters: mergedParameters([
             "errorDomain": error.domain,
             "errorCode": String(error.code),
             "errorDescription": error.localizedDescription
-        ]))
+        ]), floatValue: nil)
     }
 
     override public func logException(_ exception: NSException) {
@@ -112,29 +97,25 @@ public class LolayTelemetryDeckTracker: LolayBaseTracker {
         if let reason = exception.reason {
             params["exceptionReason"] = reason
         }
-        TelemetryDeck.signal("exception", parameters: mergedParameters(params))
+        client.signal("exception", parameters: mergedParameters(params), floatValue: nil)
     }
 
     // MARK: - Structured scope + action API
 
     override public func logEvent(scope: LolayTrackerScope, action: String) {
         let name = resolveEventName(scope: scope, action: action)
-        TelemetryDeck.signal(name, parameters: mergedParameters())
+        client.signal(name, parameters: mergedParameters(), floatValue: nil)
     }
 
     override public func logEvent(scope: LolayTrackerScope, action: String,
                                   parameters: [String: String]) {
         let name = resolveEventName(scope: scope, action: action)
-        TelemetryDeck.signal(name, parameters: mergedParameters(parameters))
+        client.signal(name, parameters: mergedParameters(parameters), floatValue: nil)
     }
 
     override public func logEvent(scope: LolayTrackerScope, action: String,
                                   parameters: [String: String], numericValue: Double?) {
         let name = resolveEventName(scope: scope, action: action)
-        if let numericValue {
-            TelemetryDeck.signal(name, parameters: mergedParameters(parameters), floatValue: numericValue)
-        } else {
-            TelemetryDeck.signal(name, parameters: mergedParameters(parameters))
-        }
+        client.signal(name, parameters: mergedParameters(parameters), floatValue: numericValue)
     }
 }

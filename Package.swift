@@ -33,24 +33,12 @@ let package = Package(
             name: "LolayInvestigo",
             targets: ["LolayInvestigo"]),
     ],
-    dependencies: [
-        .package(
-            url: "https://github.com/firebase/firebase-ios-sdk.git",
-            .upToNextMajor(from: "12.0.0")
-        ),
-        .package(
-            url: "https://github.com/TelemetryDeck/SwiftSDK.git",
-            .upToNextMajor(from: "2.0.0")
-        )
-    ],
+    // No third-party dependencies, by design: an app adds the vendor SDKs it uses and
+    // hands each vendor tracker a client that forwards to that SDK.
+    dependencies: [],
     targets: [
         .target(
-            name: "LolayInvestigo",
-            dependencies: [
-                .product(name: "FirebaseAnalytics", package: "firebase-ios-sdk"),
-                .product(name: "FirebaseCrashlytics", package: "firebase-ios-sdk"),
-                .product(name: "TelemetryDeck", package: "SwiftSDK")
-            ]
+            name: "LolayInvestigo"
         ),
         .testTarget(
             name: "LolayInvestigoTests",
