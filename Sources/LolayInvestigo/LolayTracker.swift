@@ -16,6 +16,11 @@
 
 import Foundation
 
+/// A destination for analytics events, errors and identity.
+///
+/// Trackers are not thread-safe. Create and call them from one thread or actor, normally
+/// the main thread. Mutable state such as a tracker's global scope and parameters is not
+/// synchronized, so setting it while another thread logs an event is a data race.
 public protocol LolayTracker {
     // MARK: - Identity & global parameters (existing)
 

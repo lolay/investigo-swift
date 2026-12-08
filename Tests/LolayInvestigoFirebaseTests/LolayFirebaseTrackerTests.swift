@@ -66,5 +66,22 @@ struct LolayFirebaseTrackerTests {
         tracker.logEvent(scope: "Search", action: "performed",
                          parameters: ["type": "keyword"], numericValue: 42)
     }
+
+    @Test func numericValueIsSentAsANumber() {
+        let parameters = LolayFirebaseTracker.eventParameters(["type": "keyword"], numericValue: 42)
+        #expect(parameters["value"] as? Double == 42)
+        #expect(parameters["type"] as? String == "keyword")
+    }
+
+    @Test func numericValueWinsOverACallerValueKey() {
+        let parameters = LolayFirebaseTracker.eventParameters(["value": "stale"], numericValue: 1.5)
+        #expect(parameters["value"] as? Double == 1.5)
+    }
+
+    @Test func parametersPassThroughWithoutANumericValue() {
+        let parameters = LolayFirebaseTracker.eventParameters(["type": "keyword"], numericValue: nil)
+        #expect(parameters["type"] as? String == "keyword")
+        #expect(parameters["value"] == nil)
+    }
 }
 #endif
