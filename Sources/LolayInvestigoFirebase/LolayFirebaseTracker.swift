@@ -14,10 +14,12 @@
 //  limitations under the License.
 //
 
-import Foundation
-import FirebaseCrashlytics
+// FirebaseAnalytics ships only for iOS, macOS, Mac Catalyst and tvOS.
+#if canImport(FirebaseAnalytics)
+import FirebaseAnalytics
+import LolayInvestigo
 
-public class LolayCrashlyticsTracker: LolayBaseTracker {
+public class LolayFirebaseTracker: LolayBaseTracker {
     override public init(naming: LolayTrackerNamingStrategy = LolaySnakeCaseNaming(),
                          globalScope: LolayTrackerScope? = nil) {
         super.init(naming: naming, globalScope: globalScope)
@@ -26,76 +28,68 @@ public class LolayCrashlyticsTracker: LolayBaseTracker {
     // MARK: - Identity & global parameters
 
     override public func setIdentifier(_ identifier: String) {
-        Crashlytics.crashlytics().setUserID(identifier)
+        Analytics.setUserID(identifier)
     }
 
     override public func setGlobalParameters(_ globalParameters: [String: String]) {
-        let crashlytics = Crashlytics.crashlytics()
         for (key, value) in globalParameters {
-            crashlytics.setCustomValue(value, forKey: key)
+            Analytics.setUserProperty(value, forName: key)
         }
     }
 
     override public func setGlobalParameter(_ value: String, forKey key: String) {
-        Crashlytics.crashlytics().setCustomValue(value, forKey: key)
+        Analytics.setUserProperty(value, forName: key)
     }
 
     override public func removeGlobalParameterForKey(_ key: String) {
-        Crashlytics.crashlytics().setCustomValue("", forKey: key)
+        Analytics.setUserProperty(nil, forName: key)
     }
 
     // MARK: - Flat string event API
 
     override public func logEvent(_ name: String) {
-        Crashlytics.crashlytics().log(name)
+        Analytics.logEvent(name, parameters: nil)
     }
 
     override public func logEvent(_ name: String, withDictionary dictionary: [String: String]) {
-        Crashlytics.crashlytics().log(name + " " + dictionary.description)
+        Analytics.logEvent(name, parameters: dictionary)
     }
 
     // MARK: - Deprecated
 
     @available(*, deprecated, message: "Use logEvent(scope:action:) with a screen scope instead")
     override public func logPage(_ name: String) {
-        Crashlytics.crashlytics().log(name + "-page")
+        Analytics.logEvent(AnalyticsEventScreenView, parameters: [AnalyticsParameterScreenName: name + "_page"])
     }
 
     @available(*, deprecated, message: "Use logEvent(scope:action:parameters:) with a screen scope instead")
     override public func logPage(_ name: String, withDictionary dictionary: [String: String]) {
-        Crashlytics.crashlytics().log(name + "-page" + " " + dictionary.description)
-    }
-
-    // MARK: - Error logging
-
-    override public func logError(_ error: Error) {
-        Crashlytics.crashlytics().record(error: error)
-    }
-
-    override public func logError(_ error: NSError) {
-        Crashlytics.crashlytics().record(error: error)
+        let parameters = dictionary.merging([AnalyticsParameterScreenName: name + "_page"]) { _, new in new }
+        Analytics.logEvent(AnalyticsEventScreenView, parameters: parameters)
     }
 
     // MARK: - Structured scope + action API
 
     override public func logEvent(scope: LolayTrackerScope, action: String) {
         let name = resolveEventName(scope: scope, action: action)
-        Crashlytics.crashlytics().log(name)
+        Analytics.logEvent(name, parameters: nil)
     }
 
     override public func logEvent(scope: LolayTrackerScope, action: String,
                                   parameters: [String: String]) {
         let name = resolveEventName(scope: scope, action: action)
-        Crashlytics.crashlytics().log(name + " " + parameters.description)
+        Analytics.logEvent(name, parameters: parameters)
     }
 
     override public func logEvent(scope: LolayTrackerScope, action: String,
                                   parameters: [String: String], numericValue: Double?) {
         let name = resolveEventName(scope: scope, action: action)
         if let numericValue {
-            Crashlytics.crashlytics().log(name + " " + parameters.description + " numericValue=\(numericValue)")
+            let merged = parameters.merging([AnalyticsParameterValue: String(numericValue)]) { existing, _ in existing }
+            Analytics.logEvent(name, parameters: merged)
         } else {
-            Crashlytics.crashlytics().log(name + " " + parameters.description)
+            Analytics.logEvent(name, parameters: parameters)
         }
     }
 }
+#endif

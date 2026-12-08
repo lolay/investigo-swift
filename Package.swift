@@ -28,10 +28,18 @@ let package = Package(
         .macCatalyst(.v26),
         .macOS(.v26)
     ],
+    // One product per vendor, so an app links only the SDKs it uses. The vendor packages
+    // are still resolved for every consumer, but a product nobody depends on is never built.
     products: [
         .library(
             name: "LolayInvestigo",
             targets: ["LolayInvestigo"]),
+        .library(
+            name: "LolayInvestigoFirebase",
+            targets: ["LolayInvestigoFirebase"]),
+        .library(
+            name: "LolayInvestigoTelemetryDeck",
+            targets: ["LolayInvestigoTelemetryDeck"]),
     ],
     dependencies: [
         .package(
@@ -45,16 +53,34 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "LolayInvestigo",
+            name: "LolayInvestigo"
+        ),
+        .target(
+            name: "LolayInvestigoFirebase",
             dependencies: [
+                "LolayInvestigo",
                 .product(name: "FirebaseAnalytics", package: "firebase-ios-sdk"),
-                .product(name: "FirebaseCrashlytics", package: "firebase-ios-sdk"),
+                .product(name: "FirebaseCrashlytics", package: "firebase-ios-sdk")
+            ]
+        ),
+        .target(
+            name: "LolayInvestigoTelemetryDeck",
+            dependencies: [
+                "LolayInvestigo",
                 .product(name: "TelemetryDeck", package: "SwiftSDK")
             ]
         ),
         .testTarget(
             name: "LolayInvestigoTests",
             dependencies: ["LolayInvestigo"]
+        ),
+        .testTarget(
+            name: "LolayInvestigoFirebaseTests",
+            dependencies: ["LolayInvestigo", "LolayInvestigoFirebase"]
+        ),
+        .testTarget(
+            name: "LolayInvestigoTelemetryDeckTests",
+            dependencies: ["LolayInvestigo", "LolayInvestigoTelemetryDeck"]
         ),
     ],
     swiftLanguageModes: [.v6]

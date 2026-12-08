@@ -15,6 +15,7 @@
 //
 
 import Foundation
+import LolayInvestigo
 import TelemetryDeck
 
 public class LolayTelemetryDeckTracker: LolayBaseTracker {
