@@ -44,7 +44,7 @@ let package = Package(
     dependencies: [
         .package(
             url: "https://github.com/firebase/firebase-ios-sdk.git",
-            .upToNextMajor(from: "12.0.0")
+            .upToNextMajor(from: "13.0.0")
         ),
         .package(
             url: "https://github.com/TelemetryDeck/SwiftSDK.git",
