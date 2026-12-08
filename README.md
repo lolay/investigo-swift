@@ -64,6 +64,26 @@ let tracker = LolayTelemetryDeckTracker(
 The package doesn't detect the build type; that stays with the app. `tracker.isTestMode`
 reports the resolved value.
 
+## Global parameters
+
+Global parameters go on everything a tracker sends, so you can filter on them server side.
+Set them once and every event, page and error carries them; an event's own parameter wins
+over a global one with the same key. `setGlobalParameters` replaces the whole set.
+
+```swift
+tracker.setGlobalParameter("JR", forKey: "GARY")
+```
+
+| Tracker | Where `GARY=JR` goes |
+| --- | --- |
+| TelemetryDeck | A parameter on every signal |
+| Firebase Analytics | A default event parameter, on every event (register it as an event-scoped custom dimension to filter in reports) |
+| Crashlytics | A custom key on every crash and non-fatal report |
+| OSLog | In every log line |
+
+They last for the process. Firebase keeps default event parameters across launches, so
+`LolayFirebaseTracker` clears them when it's created.
+
 ## Thread safety
 
 `LolayTracker` is `Sendable`. Call a tracker from any thread, task or actor, and keep it
@@ -92,6 +112,14 @@ trackers `Sendable`. The tracker methods are unchanged.
 
 Setting `globalScope` on a `LolayMultipleTracker` now sets it on each of its current
 children. Before 7.0.0 it did nothing, and each child kept the scope it was created with.
+
+Global parameters changed too (see [Global parameters](#global-parameters)):
+
+- Firebase sends them as default event parameters, on every event, instead of user
+  properties. Audiences or reports built on those user properties stop updating.
+- `setGlobalParameters` on Firebase and Crashlytics now replaces the whole set, removing
+  keys it no longer has, as TelemetryDeck always did.
+- OSLog lines include them; before, the OSLog tracker ignored them.
 
 An app that used only `LolayOSLogTracker` and kept no tracker types of its own changes
 nothing and stops linking Firebase and TelemetryDeck. The concrete trackers are now

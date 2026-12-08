@@ -17,12 +17,21 @@
 // FirebaseAnalytics ships only for iOS, macOS, Mac Catalyst and tvOS.
 #if canImport(FirebaseAnalytics)
 import FirebaseAnalytics
+import Foundation
 import LolayInvestigo
 
+/// Sends events to Firebase Analytics.
+///
+/// Global parameters are Firebase default event parameters, which Firebase adds to every
+/// event it logs, its automatic ones included. To filter on one in Google Analytics
+/// reports, register it as an event-scoped custom dimension.
 public final class LolayFirebaseTracker: LolayBaseTracker, @unchecked Sendable {
+    /// Clears Firebase's default event parameters, which Firebase keeps across launches, so
+    /// they last only as long as this process, like every other tracker's.
     override public init(naming: LolayTrackerNamingStrategy = LolaySnakeCaseNaming(),
                          globalScope: LolayTrackerScope? = nil) {
         super.init(naming: naming, globalScope: globalScope)
+        Analytics.setDefaultEventParameters(nil)
     }
 
     // MARK: - Identity & global parameters
@@ -32,17 +41,29 @@ public final class LolayFirebaseTracker: LolayBaseTracker, @unchecked Sendable {
     }
 
     override public func setGlobalParameters(_ globalParameters: [String: String]) {
-        for (key, value) in globalParameters {
-            Analytics.setUserProperty(value, forName: key)
-        }
+        let previous = exchangeGlobalParameters(globalParameters)
+        Analytics.setDefaultEventParameters(Self.defaultEventParameters(replacing: previous, with: globalParameters))
     }
 
     override public func setGlobalParameter(_ value: String, forKey key: String) {
-        Analytics.setUserProperty(value, forName: key)
+        super.setGlobalParameter(value, forKey: key)
+        Analytics.setDefaultEventParameters([key: value])
     }
 
     override public func removeGlobalParameterForKey(_ key: String) {
-        Analytics.setUserProperty(nil, forName: key)
+        super.removeGlobalParameterForKey(key)
+        Analytics.setDefaultEventParameters([key: NSNull()])
+    }
+
+    /// Firebase merges what it's given into its defaults, and `NSNull` clears a key, so a
+    /// replacement sends the new values plus `NSNull` for each key that's gone.
+    static func defaultEventParameters(replacing previous: [String: String],
+                                       with globalParameters: [String: String]) -> [String: Any] {
+        var update: [String: Any] = globalParameters
+        for key in previous.keys where globalParameters[key] == nil {
+            update[key] = NSNull()
+        }
+        return update
     }
 
     // MARK: - Flat string event API

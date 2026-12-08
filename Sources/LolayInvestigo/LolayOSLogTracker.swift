@@ -37,59 +37,75 @@ public final class LolayOSLogTracker: LolayBaseTracker, @unchecked Sendable {
     // MARK: - Flat string event API
 
     override public func logEvent(_ name: String) {
-        os_log(.info, log: log, "event=%{PUBLIC}@", name)
+        write(.info, message("event", name))
     }
 
     override public func logEvent(_ name: String, withDictionary dictionary: [String: String]) {
-        os_log(.info, log: log, "event=%{PUBLIC}@, dictionary=%{PUBLIC}@", name, dictionary.description)
+        write(.info, message("event", name, parameters: dictionary))
     }
 
     // MARK: - Deprecated
 
     @available(*, deprecated, message: "Use logEvent(scope:action:) with a screen scope instead")
     override public func logPage(_ name: String) {
-        os_log(.info, log: log, "page=%{PUBLIC}@", name)
+        write(.info, message("page", name))
     }
 
     @available(*, deprecated, message: "Use logEvent(scope:action:parameters:) with a screen scope instead")
     override public func logPage(_ name: String, withDictionary dictionary: [String: String]) {
-        os_log(.info, log: log, "page=%{PUBLIC}@, dictionary=%{PUBLIC}@", name, dictionary.description)
+        write(.info, message("page", name, parameters: dictionary))
     }
 
     // MARK: - Error logging
 
     override public func logError(_ error: Error) {
-        os_log(.error, log: log, "error=%{PUBLIC}@", error.localizedDescription)
+        write(.error, message("error", error.localizedDescription))
     }
 
     override public func logError(_ error: NSError) {
-        os_log(.error, log: log, "error=%{PUBLIC}@", error.localizedDescription)
+        write(.error, message("error", error.localizedDescription))
     }
 
     override public func logException(_ exception: NSException) {
-        os_log(.fault, log: log, "exception=%{PUBLIC}@", exception.debugDescription)
+        write(.fault, message("exception", exception.debugDescription))
     }
 
     // MARK: - Structured scope + action API
 
     override public func logEvent(scope: LolayTrackerScope, action: String) {
-        let name = resolveEventName(scope: scope, action: action)
-        os_log(.info, log: log, "event=%{PUBLIC}@", name)
+        logEvent(scope: scope, action: action, parameters: [:], numericValue: nil)
     }
 
     override public func logEvent(scope: LolayTrackerScope, action: String,
                                   parameters: [String: String]) {
-        let name = resolveEventName(scope: scope, action: action)
-        os_log(.info, log: log, "event=%{PUBLIC}@, parameters=%{PUBLIC}@", name, parameters.description)
+        logEvent(scope: scope, action: action, parameters: parameters, numericValue: nil)
     }
 
     override public func logEvent(scope: LolayTrackerScope, action: String,
                                   parameters: [String: String], numericValue: Double?) {
         let name = resolveEventName(scope: scope, action: action)
-        if let numericValue {
-            os_log(.info, log: log, "event=%{PUBLIC}@, parameters=%{PUBLIC}@, numericValue=%{PUBLIC}f", name, parameters.description, numericValue)
-        } else {
-            os_log(.info, log: log, "event=%{PUBLIC}@, parameters=%{PUBLIC}@", name, parameters.description)
+        write(.info, message("event", name, parameters: parameters, numericValue: numericValue))
+    }
+
+    // MARK: - Formatting
+
+    /// One log line: `<label>=<value>`, then the global parameters merged with the call's own
+    /// (keys sorted, so the same parameters always read the same), then any numeric value.
+    func message(_ label: String, _ value: String,
+                 parameters: [String: String] = [:], numericValue: Double? = nil) -> String {
+        var line = "\(label)=\(value)"
+        let merged = mergedParameters(parameters)
+        if !merged.isEmpty {
+            let pairs = merged.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }
+            line += ", parameters=[" + pairs.joined(separator: ", ") + "]"
         }
+        if let numericValue {
+            line += ", numericValue=\(numericValue)"
+        }
+        return line
+    }
+
+    private func write(_ type: OSLogType, _ message: String) {
+        os_log(type, log: log, "%{PUBLIC}@", message)
     }
 }

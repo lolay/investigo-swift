@@ -15,6 +15,7 @@
 //
 
 #if canImport(FirebaseAnalytics)
+import Foundation
 import Testing
 import LolayInvestigo
 @testable import LolayInvestigoFirebase
@@ -45,6 +46,26 @@ struct LolayFirebaseTrackerTests {
         tracker.setGlobalParameter("1", forKey: "A")
         tracker.setGlobalParameters(["B": "2", "C": "3"])
         tracker.removeGlobalParameterForKey("A")
+    }
+
+    @Test func globalParametersAreStored() {
+        let tracker = LolayFirebaseTracker()
+        tracker.setGlobalParameters(["GARY": "JR", "PLAN": "pro"])
+        tracker.removeGlobalParameterForKey("PLAN")
+        tracker.setGlobalParameter("SR", forKey: "GARY")
+        #expect(tracker.globalParameters == ["GARY": "SR"])
+    }
+
+    // Firebase merges into its defaults, so a replacement must null out keys that are gone.
+    @Test func replacementClearsKeysThatAreGone() {
+        let update = LolayFirebaseTracker.defaultEventParameters(
+            replacing: ["GARY": "JR", "PLAN": "pro"],
+            with: ["GARY": "SR", "TEAM": "ios"]
+        )
+        #expect(update["GARY"] as? String == "SR")
+        #expect(update["TEAM"] as? String == "ios")
+        #expect(update["PLAN"] is NSNull)
+        #expect(update.count == 3)
     }
 
     @Test func flatEvents() {

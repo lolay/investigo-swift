@@ -30,18 +30,24 @@ public final class LolayCrashlyticsTracker: LolayBaseTracker, @unchecked Sendabl
         Crashlytics.crashlytics().setUserID(identifier)
     }
 
+    // Custom keys go on every crash and non-fatal report, where the console filters on them.
+    // Log lines are breadcrumbs inside a report, so they don't repeat them.
     override public func setGlobalParameters(_ globalParameters: [String: String]) {
+        let previous = exchangeGlobalParameters(globalParameters)
         let crashlytics = Crashlytics.crashlytics()
-        for (key, value) in globalParameters {
-            crashlytics.setCustomValue(value, forKey: key)
+        for key in previous.keys where globalParameters[key] == nil {
+            crashlytics.setCustomValue(nil, forKey: key)
         }
+        crashlytics.setCustomKeysAndValues(globalParameters)
     }
 
     override public func setGlobalParameter(_ value: String, forKey key: String) {
+        super.setGlobalParameter(value, forKey: key)
         Crashlytics.crashlytics().setCustomValue(value, forKey: key)
     }
 
     override public func removeGlobalParameterForKey(_ key: String) {
+        super.removeGlobalParameterForKey(key)
         // nil removes the key; an empty string would leave it on every report with no value.
         Crashlytics.crashlytics().setCustomValue(nil, forKey: key)
     }

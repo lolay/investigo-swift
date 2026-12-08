@@ -34,8 +34,13 @@ public protocol LolayTracker: Sendable {
     func setVersion(_ version: String)
     func setEmail(_ email: String)
     func setName(_ name: String)
+    /// Replaces every global parameter. Global parameters go on every event, page and error
+    /// a tracker sends, in whatever form its destination can filter on; an event's own
+    /// parameter wins over a global one with the same key.
     func setGlobalParameters(_ globalParameters: [String: String])
+    /// Adds or replaces one global parameter.
     func setGlobalParameter(_ value: String, forKey key: String)
+    /// Removes one global parameter.
     func removeGlobalParameterForKey(_ key: String)
 
     // MARK: - Flat string event API (existing)

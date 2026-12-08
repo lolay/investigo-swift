@@ -17,14 +17,17 @@
 import Foundation
 import Synchronization
 
-/// No-op defaults for every `LolayTracker` call, plus `resolveEventName(scope:action:)`.
+/// No-op defaults for every `LolayTracker` call, storage for the global parameters, and
+/// the `resolveEventName(scope:action:)` and `mergedParameters(_:)` helpers.
 ///
 /// `@unchecked Sendable` because Swift can't check a non-final class. The base class keeps
-/// its promise by holding `globalScope` in a `Mutex`. A subclass inherits the conformance
-/// without any check, so it must guard its own mutable state the same way.
+/// its promise by holding `globalScope` and the global parameters in a `Mutex`. A subclass
+/// inherits the conformance without any check, so it must guard its own mutable state the
+/// same way.
 open class LolayBaseTracker: LolayTracker, @unchecked Sendable {
     public let naming: LolayTrackerNamingStrategy
     private let globalScopeStorage: Mutex<LolayTrackerScope?>
+    private let globalParametersStorage = Mutex<[String: String]>([:])
 
     /// Reading or replacing it is atomic; a read-modify-write isn't.
     public var globalScope: LolayTrackerScope? {
@@ -38,15 +41,43 @@ open class LolayBaseTracker: LolayTracker, @unchecked Sendable {
         self.globalScopeStorage = Mutex(globalScope)
     }
 
-    // MARK: - Identity & global parameters (no-ops)
+    /// The global parameters as last set. A subclass that overrides the setters calls
+    /// `super` to keep this current.
+    public var globalParameters: [String: String] {
+        globalParametersStorage.withLock { $0 }
+    }
+
+    // MARK: - Identity (no-ops)
 
     open func setIdentifier(_ identifier: String) {}
     open func setVersion(_ version: String) {}
     open func setEmail(_ email: String) {}
     open func setName(_ name: String) {}
-    open func setGlobalParameters(_ globalParameters: [String: String]) {}
-    open func setGlobalParameter(_ value: String, forKey key: String) {}
-    open func removeGlobalParameterForKey(_ key: String) {}
+
+    // MARK: - Global parameters (stored)
+
+    open func setGlobalParameters(_ globalParameters: [String: String]) {
+        exchangeGlobalParameters(globalParameters)
+    }
+
+    open func setGlobalParameter(_ value: String, forKey key: String) {
+        globalParametersStorage.withLock { $0[key] = value }
+    }
+
+    open func removeGlobalParameterForKey(_ key: String) {
+        globalParametersStorage.withLock { _ = $0.removeValue(forKey: key) }
+    }
+
+    /// Replaces the global parameters and returns the ones they replaced, in one step, so a
+    /// tracker can clear keys that are gone from its destination.
+    @discardableResult
+    package func exchangeGlobalParameters(_ globalParameters: [String: String]) -> [String: String] {
+        globalParametersStorage.withLock { stored in
+            let previous = stored
+            stored = globalParameters
+            return previous
+        }
+    }
 
     // MARK: - Flat string event API (no-ops)
 
@@ -75,6 +106,12 @@ open class LolayBaseTracker: LolayTracker, @unchecked Sendable {
                        parameters: [String: String], numericValue: Double?) {}
 
     // MARK: - Helpers
+
+    /// The global parameters merged with an event's own; the event's value wins on a
+    /// shared key.
+    public func mergedParameters(_ parameters: [String: String] = [:]) -> [String: String] {
+        globalParameters.merging(parameters) { _, perEvent in perEvent }
+    }
 
     /// Prepends globalScope (if set) to the given scope, then formats via the naming strategy.
     public func resolveEventName(scope: LolayTrackerScope, action: String) -> String {

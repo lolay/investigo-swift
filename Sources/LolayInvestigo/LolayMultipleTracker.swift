@@ -81,18 +81,21 @@ public final class LolayMultipleTracker: LolayBaseTracker, @unchecked Sendable {
     }
 
     override public func setGlobalParameters(_ globalParameters: [String: String]) {
+        super.setGlobalParameters(globalParameters)
         for tracker in trackers {
             tracker.setGlobalParameters(globalParameters)
         }
     }
 
     override public func setGlobalParameter(_ value: String, forKey key: String) {
+        super.setGlobalParameter(value, forKey: key)
         for tracker in trackers {
             tracker.setGlobalParameter(value, forKey: key)
         }
     }
 
     override public func removeGlobalParameterForKey(_ key: String) {
+        super.removeGlobalParameterForKey(key)
         for tracker in trackers {
             tracker.removeGlobalParameterForKey(key)
         }

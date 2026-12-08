@@ -16,16 +16,13 @@
 
 import Foundation
 import LolayInvestigo
-import Synchronization
 import TelemetryDeck
 
 /// Sends events to TelemetryDeck.
 ///
-/// Safe to call from any thread. Global parameters live behind a lock, and each event
-/// merges a snapshot of them before signalling, so the SDK is never called with the
-/// lock held.
+/// Safe to call from any thread. Every signal carries the global parameters as signal
+/// parameters, merged from a snapshot, so the SDK is never called with a lock held.
 public final class LolayTelemetryDeckTracker: LolayBaseTracker, @unchecked Sendable {
-    private let storedGlobalParameters = Mutex<[String: String]>([:])
 
     /// The value TelemetryDeck stamps on every signal as `isTestMode`, read back from
     /// the SDK configuration after any override. Maps to the SDK's `testMode`.
@@ -61,25 +58,6 @@ public final class LolayTelemetryDeckTracker: LolayBaseTracker, @unchecked Senda
         DispatchQueue.main.async {
             TelemetryDeck.updateDefaultUserID(to: identifier)
         }
-    }
-
-    // MARK: - Global parameters
-
-    override public func setGlobalParameters(_ globalParameters: [String: String]) {
-        storedGlobalParameters.withLock { $0 = globalParameters }
-    }
-
-    override public func setGlobalParameter(_ value: String, forKey key: String) {
-        storedGlobalParameters.withLock { $0[key] = value }
-    }
-
-    override public func removeGlobalParameterForKey(_ key: String) {
-        storedGlobalParameters.withLock { _ = $0.removeValue(forKey: key) }
-    }
-
-    func mergedParameters(_ parameters: [String: String] = [:]) -> [String: String] {
-        let globals = storedGlobalParameters.withLock { $0 }
-        return globals.merging(parameters) { _, perEvent in perEvent }
     }
 
     // MARK: - Flat string event API
