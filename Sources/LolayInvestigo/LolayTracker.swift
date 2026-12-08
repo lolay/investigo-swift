@@ -26,7 +26,8 @@ import Foundation
 /// `LolayMultipleTracker` fan-out isn't atomic across its children.
 ///
 /// A conforming type must keep that promise. Hold mutable state behind a lock such as
-/// `Mutex`, and don't call out to other trackers or SDKs while holding it.
+/// `Mutex`, and don't call out to other trackers or SDKs while holding that lock. A lock
+/// that only orders calls to a destination, and guards no state, can be held across them.
 public protocol LolayTracker: Sendable {
     // MARK: - Identity & global parameters (existing)
 

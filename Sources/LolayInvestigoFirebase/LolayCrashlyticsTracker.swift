@@ -17,8 +17,14 @@
 import Foundation
 import FirebaseCrashlytics
 import LolayInvestigo
+import Synchronization
 
 public final class LolayCrashlyticsTracker: LolayBaseTracker, @unchecked Sendable {
+    // Holds each global parameter change across both the stored copy and the SDK call, so
+    // two concurrent changes reach Crashlytics in the order they were stored. It guards
+    // nothing else, and Crashlytics never calls back into the tracker.
+    private let destinationOrder = Mutex(())
+
     override public init(naming: LolayTrackerNamingStrategy = LolaySnakeCaseNaming(),
                          globalScope: LolayTrackerScope? = nil) {
         super.init(naming: naming, globalScope: globalScope)
@@ -33,23 +39,29 @@ public final class LolayCrashlyticsTracker: LolayBaseTracker, @unchecked Sendabl
     // Custom keys go on every crash and non-fatal report, where the console filters on them.
     // Log lines are breadcrumbs inside a report, so they don't repeat them.
     override public func setGlobalParameters(_ globalParameters: [String: String]) {
-        let previous = exchangeGlobalParameters(globalParameters)
-        let crashlytics = Crashlytics.crashlytics()
-        for key in previous.keys where globalParameters[key] == nil {
-            crashlytics.setCustomValue(nil, forKey: key)
+        destinationOrder.withLock { _ in
+            let previous = exchangeGlobalParameters(globalParameters)
+            let crashlytics = Crashlytics.crashlytics()
+            for key in previous.keys where globalParameters[key] == nil {
+                crashlytics.setCustomValue(nil, forKey: key)
+            }
+            crashlytics.setCustomKeysAndValues(globalParameters)
         }
-        crashlytics.setCustomKeysAndValues(globalParameters)
     }
 
     override public func setGlobalParameter(_ value: String, forKey key: String) {
-        super.setGlobalParameter(value, forKey: key)
-        Crashlytics.crashlytics().setCustomValue(value, forKey: key)
+        destinationOrder.withLock { _ in
+            super.setGlobalParameter(value, forKey: key)
+            Crashlytics.crashlytics().setCustomValue(value, forKey: key)
+        }
     }
 
     override public func removeGlobalParameterForKey(_ key: String) {
-        super.removeGlobalParameterForKey(key)
-        // nil removes the key; an empty string would leave it on every report with no value.
-        Crashlytics.crashlytics().setCustomValue(nil, forKey: key)
+        destinationOrder.withLock { _ in
+            super.removeGlobalParameterForKey(key)
+            // nil removes the key; an empty string would leave it on every report with no value.
+            Crashlytics.crashlytics().setCustomValue(nil, forKey: key)
+        }
     }
 
     // MARK: - Flat string event API

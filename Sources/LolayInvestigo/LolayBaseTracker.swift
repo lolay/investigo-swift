@@ -71,7 +71,7 @@ open class LolayBaseTracker: LolayTracker, @unchecked Sendable {
     /// Replaces the global parameters and returns the ones they replaced, in one step, so a
     /// tracker can clear keys that are gone from its destination.
     @discardableResult
-    package func exchangeGlobalParameters(_ globalParameters: [String: String]) -> [String: String] {
+    public func exchangeGlobalParameters(_ globalParameters: [String: String]) -> [String: String] {
         globalParametersStorage.withLock { stored in
             let previous = stored
             stored = globalParameters

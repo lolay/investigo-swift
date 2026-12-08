@@ -22,7 +22,8 @@ import Synchronization
 /// Each call forwards to the children as they were when it started; replacing `trackers`
 /// mid-call affects the next call. A fan-out isn't atomic across children, so an event
 /// logged while `setGlobalParameters` runs can reach one child before the update and
-/// another after it.
+/// another after it, and two concurrent changes can leave children with different values.
+/// Change global parameters and the scope from one place.
 public final class LolayMultipleTracker: LolayBaseTracker, @unchecked Sendable {
     private let trackersStorage: Mutex<[LolayTracker]>
 

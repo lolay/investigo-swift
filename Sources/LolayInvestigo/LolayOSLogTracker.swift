@@ -90,13 +90,14 @@ public final class LolayOSLogTracker: LolayBaseTracker, @unchecked Sendable {
     // MARK: - Formatting
 
     /// One log line: `<label>=<value>`, then the global parameters merged with the call's own
-    /// (keys sorted, so the same parameters always read the same), then any numeric value.
+    /// (keys sorted and quoted, so the same parameters always read the same and a comma in a
+    /// value can't pass for a separator), then any numeric value.
     func message(_ label: String, _ value: String,
                  parameters: [String: String] = [:], numericValue: Double? = nil) -> String {
         var line = "\(label)=\(value)"
         let merged = mergedParameters(parameters)
         if !merged.isEmpty {
-            let pairs = merged.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }
+            let pairs = merged.sorted { $0.key < $1.key }.map { "\(String(reflecting: $0.key)): \(String(reflecting: $0.value))" }
             line += ", parameters=[" + pairs.joined(separator: ", ") + "]"
         }
         if let numericValue {

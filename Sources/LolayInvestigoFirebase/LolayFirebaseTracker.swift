@@ -19,19 +19,31 @@
 import FirebaseAnalytics
 import Foundation
 import LolayInvestigo
+import Synchronization
 
 /// Sends events to Firebase Analytics.
 ///
 /// Global parameters are Firebase default event parameters, which Firebase adds to every
-/// event it logs, its automatic ones included. To filter on one in Google Analytics
-/// reports, register it as an event-scoped custom dimension.
+/// event it logs, its automatic ones included, and which count toward each event's limit of
+/// 25 parameters. To filter on one in Google Analytics reports, register it as an
+/// event-scoped custom dimension.
+///
+/// Firebase keeps one set of defaults per process, so create one `LolayFirebaseTracker`,
+/// after `FirebaseApp.configure()`; a second one would share and overwrite the first's.
 public final class LolayFirebaseTracker: LolayBaseTracker, @unchecked Sendable {
-    /// Clears Firebase's default event parameters, which Firebase keeps across launches, so
-    /// they last only as long as this process, like every other tracker's.
+    // Firebase keeps default event parameters across launches. Clearing them once per process
+    // makes them last only as long as the process, like every other tracker's.
+    private static let clearsPersistedDefaults: Void = Analytics.setDefaultEventParameters(nil)
+
+    // Holds each global parameter change across both the stored copy and the SDK call, so
+    // two concurrent changes reach Firebase in the order they were stored. It guards nothing
+    // else, and Firebase never calls back into the tracker.
+    private let destinationOrder = Mutex(())
+
     override public init(naming: LolayTrackerNamingStrategy = LolaySnakeCaseNaming(),
                          globalScope: LolayTrackerScope? = nil) {
         super.init(naming: naming, globalScope: globalScope)
-        Analytics.setDefaultEventParameters(nil)
+        Self.clearsPersistedDefaults
     }
 
     // MARK: - Identity & global parameters
@@ -41,18 +53,24 @@ public final class LolayFirebaseTracker: LolayBaseTracker, @unchecked Sendable {
     }
 
     override public func setGlobalParameters(_ globalParameters: [String: String]) {
-        let previous = exchangeGlobalParameters(globalParameters)
-        Analytics.setDefaultEventParameters(Self.defaultEventParameters(replacing: previous, with: globalParameters))
+        destinationOrder.withLock { _ in
+            let previous = exchangeGlobalParameters(globalParameters)
+            Analytics.setDefaultEventParameters(Self.defaultEventParameters(replacing: previous, with: globalParameters))
+        }
     }
 
     override public func setGlobalParameter(_ value: String, forKey key: String) {
-        super.setGlobalParameter(value, forKey: key)
-        Analytics.setDefaultEventParameters([key: value])
+        destinationOrder.withLock { _ in
+            super.setGlobalParameter(value, forKey: key)
+            Analytics.setDefaultEventParameters([key: value])
+        }
     }
 
     override public func removeGlobalParameterForKey(_ key: String) {
-        super.removeGlobalParameterForKey(key)
-        Analytics.setDefaultEventParameters([key: NSNull()])
+        destinationOrder.withLock { _ in
+            super.removeGlobalParameterForKey(key)
+            Analytics.setDefaultEventParameters([key: NSNull()])
+        }
     }
 
     /// Firebase merges what it's given into its defaults, and `NSNull` clears a key, so a

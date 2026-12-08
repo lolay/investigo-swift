@@ -64,12 +64,18 @@ struct LolayGlobalParametersTests {
         let tracker = LolayOSLogTracker(bundleIdentifier: "com.lolay.test")
         tracker.setGlobalParameter("JR", forKey: "GARY")
 
-        #expect(tracker.message("event", "Search.performed") == "event=Search.performed, parameters=[GARY: JR]")
-        #expect(tracker.message("page", "Home") == "page=Home, parameters=[GARY: JR]")
-        #expect(tracker.message("error", "boom") == "error=boom, parameters=[GARY: JR]")
+        #expect(tracker.message("event", "Search.performed") == "event=Search.performed, parameters=[\"GARY\": \"JR\"]")
+        #expect(tracker.message("page", "Home") == "page=Home, parameters=[\"GARY\": \"JR\"]")
+        #expect(tracker.message("error", "boom") == "error=boom, parameters=[\"GARY\": \"JR\"]")
         #expect(tracker.message("event", "Index.snapshot", parameters: ["b": "2", "a": "1"], numericValue: 3)
-            == "event=Index.snapshot, parameters=[GARY: JR, a: 1, b: 2], numericValue=3.0")
-        #expect(tracker.message("event", "x", parameters: ["GARY": "SR"]) == "event=x, parameters=[GARY: SR]")
+            == "event=Index.snapshot, parameters=[\"GARY\": \"JR\", \"a\": \"1\", \"b\": \"2\"], numericValue=3.0")
+        #expect(tracker.message("event", "x", parameters: ["GARY": "SR"]) == "event=x, parameters=[\"GARY\": \"SR\"]")
+    }
+
+    @Test func osLogQuotesValuesSoACommaCantForgeAParameter() {
+        let tracker = LolayOSLogTracker(bundleIdentifier: "com.lolay.test")
+        #expect(tracker.message("event", "x", parameters: ["q": "a, b: c"])
+            == "event=x, parameters=[\"q\": \"a, b: c\"]")
     }
 
     @Test func osLogLineWithoutParameters() {
