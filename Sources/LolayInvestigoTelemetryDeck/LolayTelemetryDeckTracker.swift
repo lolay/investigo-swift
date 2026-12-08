@@ -16,15 +16,16 @@
 
 import Foundation
 import LolayInvestigo
+import Synchronization
 import TelemetryDeck
 
 /// Sends events to TelemetryDeck.
 ///
-/// Like every tracker, it is not thread-safe: call it from one thread, normally the main
-/// thread. Its global parameters are an unsynchronized dictionary, so setting one while
-/// another thread logs an event is a data race.
-public class LolayTelemetryDeckTracker: LolayBaseTracker {
-    private var storedGlobalParameters: [String: String] = [:]
+/// Safe to call from any thread. Global parameters live behind a lock, and each event
+/// merges a snapshot of them before signalling, so the SDK is never called with the
+/// lock held.
+public final class LolayTelemetryDeckTracker: LolayBaseTracker, @unchecked Sendable {
+    private let storedGlobalParameters = Mutex<[String: String]>([:])
 
     /// The value TelemetryDeck stamps on every signal as `isTestMode`, read back from
     /// the SDK configuration after any override. Maps to the SDK's `testMode`.
@@ -60,19 +61,20 @@ public class LolayTelemetryDeckTracker: LolayBaseTracker {
     // MARK: - Global parameters
 
     override public func setGlobalParameters(_ globalParameters: [String: String]) {
-        storedGlobalParameters = globalParameters
+        storedGlobalParameters.withLock { $0 = globalParameters }
     }
 
     override public func setGlobalParameter(_ value: String, forKey key: String) {
-        storedGlobalParameters[key] = value
+        storedGlobalParameters.withLock { $0[key] = value }
     }
 
     override public func removeGlobalParameterForKey(_ key: String) {
-        storedGlobalParameters.removeValue(forKey: key)
+        storedGlobalParameters.withLock { _ = $0.removeValue(forKey: key) }
     }
 
-    private func mergedParameters(_ parameters: [String: String] = [:]) -> [String: String] {
-        storedGlobalParameters.merging(parameters) { _, perEvent in perEvent }
+    func mergedParameters(_ parameters: [String: String] = [:]) -> [String: String] {
+        let globals = storedGlobalParameters.withLock { $0 }
+        return globals.merging(parameters) { _, perEvent in perEvent }
     }
 
     // MARK: - Flat string event API

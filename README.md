@@ -64,15 +64,32 @@ let tracker = LolayTelemetryDeckTracker(
 The package doesn't detect the build type; that stays with the app. `tracker.isTestMode`
 reports the resolved value.
 
+## Thread safety
+
+`LolayTracker` is `Sendable`. Call a tracker from any thread, task or actor, and keep it
+in a plain `let` (a global, a static, or a `Sendable` type) without `nonisolated(unsafe)`.
+Each tracker guards its own state, so setting a global parameter while another task logs
+an event is safe. There's no ordering across threads: an event logged while a parameter
+changes carries the old value or the new one. `LolayMultipleTracker` forwards to its
+children one at a time, so a change it fans out can reach one child before another.
+
 ## Migrating from 6.x
 
-7.0.0 moved the vendor trackers out of `LolayInvestigo` into their own products. The
-tracker APIs are unchanged.
+7.0.0 moved the vendor trackers out of `LolayInvestigo` into their own products and made
+trackers `Sendable`. The tracker methods are unchanged.
 
 1. Depend on `LolayInvestigoFirebase` and/or `LolayInvestigoTelemetryDeck` alongside,
    or instead of, `LolayInvestigo`.
 2. Add `import LolayInvestigoFirebase` or `import LolayInvestigoTelemetryDeck` next to
    the existing `import LolayInvestigo` in the files that create those trackers.
+3. A type of your own that conforms to `LolayTracker` must now be `Sendable`. Keep its
+   mutable state behind a lock such as `Mutex`, or mark a test double
+   `@unchecked Sendable`.
+4. A subclass of `LolayBaseTracker` must restate `@unchecked Sendable` (the compiler
+   warns until it does) and guard any state it adds the same way.
+5. Delete the `nonisolated(unsafe)` or `@unchecked Sendable` workarounds that existed
+   only because trackers weren't `Sendable`.
 
-An app that used only `LolayOSLogTracker` changes nothing and stops linking Firebase and
-TelemetryDeck.
+An app that used only `LolayOSLogTracker` and kept no tracker types of its own changes
+nothing and stops linking Firebase and TelemetryDeck. The concrete trackers are now
+`final`; they were never subclassable outside the package.

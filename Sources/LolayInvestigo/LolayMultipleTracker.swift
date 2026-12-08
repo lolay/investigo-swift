@@ -15,12 +15,24 @@
 //
 
 import Foundation
+import Synchronization
 
-public class LolayMultipleTracker: LolayBaseTracker {
-    public var trackers: [LolayTracker]
+/// Forwards every call to each child tracker in order.
+///
+/// Each call forwards to the children as they were when it started; replacing `trackers`
+/// mid-call affects the next call. A fan-out isn't atomic across children, so an event
+/// logged while `setGlobalParameters` runs can reach one child before the update and
+/// another after it.
+public final class LolayMultipleTracker: LolayBaseTracker, @unchecked Sendable {
+    private let trackersStorage: Mutex<[LolayTracker]>
+
+    public var trackers: [LolayTracker] {
+        get { trackersStorage.withLock { $0 } }
+        set { trackersStorage.withLock { $0 = newValue } }
+    }
 
     public init(_ trackers: LolayTracker...) {
-        self.trackers = trackers
+        self.trackersStorage = Mutex(trackers)
         super.init()
     }
 

@@ -15,6 +15,7 @@
 //
 
 import Foundation
+import Synchronization
 @testable import LolayInvestigo
 
 struct RecordedEvent: Equatable {
@@ -29,85 +30,110 @@ struct RecordedError: Equatable {
     let code: Int?
 }
 
-class RecordingTracker: LolayBaseTracker {
-    var events: [RecordedEvent] = []
-    var pages: [RecordedEvent] = []
-    var errors: [RecordedError] = []
-    var exceptions: [String] = []
-    var identifiers: [String] = []
-    var versions: [String] = []
-    var emails: [String] = []
-    var names: [String] = []
-    var globalParams: [String: String] = [:]
+/// Records every call. Thread-safe like the trackers it stands in for, so the
+/// concurrency tests can hammer it from many tasks.
+final class RecordingTracker: LolayBaseTracker, @unchecked Sendable {
+    struct State {
+        var events: [RecordedEvent] = []
+        var pages: [RecordedEvent] = []
+        var errors: [RecordedError] = []
+        var exceptions: [String] = []
+        var identifiers: [String] = []
+        var versions: [String] = []
+        var emails: [String] = []
+        var names: [String] = []
+        var globalParams: [String: String] = [:]
+    }
+
+    private let state = Mutex(State())
+
+    var events: [RecordedEvent] { state.withLock { $0.events } }
+    var pages: [RecordedEvent] { state.withLock { $0.pages } }
+    var errors: [RecordedError] { state.withLock { $0.errors } }
+    var exceptions: [String] { state.withLock { $0.exceptions } }
+    var identifiers: [String] { state.withLock { $0.identifiers } }
+    var versions: [String] { state.withLock { $0.versions } }
+    var emails: [String] { state.withLock { $0.emails } }
+    var names: [String] { state.withLock { $0.names } }
+    var globalParams: [String: String] { state.withLock { $0.globalParams } }
 
     override func setIdentifier(_ identifier: String) {
-        identifiers.append(identifier)
+        state.withLock { $0.identifiers.append(identifier) }
     }
 
     override func setVersion(_ version: String) {
-        versions.append(version)
+        state.withLock { $0.versions.append(version) }
     }
 
     override func setEmail(_ email: String) {
-        emails.append(email)
+        state.withLock { $0.emails.append(email) }
     }
 
     override func setName(_ name: String) {
-        names.append(name)
+        state.withLock { $0.names.append(name) }
     }
 
     override func setGlobalParameters(_ globalParameters: [String: String]) {
-        globalParams = globalParameters
+        state.withLock { $0.globalParams = globalParameters }
     }
 
     override func setGlobalParameter(_ value: String, forKey key: String) {
-        globalParams[key] = value
+        state.withLock { $0.globalParams[key] = value }
     }
 
     override func removeGlobalParameterForKey(_ key: String) {
-        globalParams.removeValue(forKey: key)
+        state.withLock { _ = $0.globalParams.removeValue(forKey: key) }
     }
 
     override func logEvent(_ name: String) {
-        events.append(RecordedEvent(name: name, parameters: [:], numericValue: nil))
+        recordEvent(RecordedEvent(name: name, parameters: [:], numericValue: nil))
     }
 
     override func logEvent(_ name: String, withDictionary dictionary: [String: String]) {
-        events.append(RecordedEvent(name: name, parameters: dictionary, numericValue: nil))
+        recordEvent(RecordedEvent(name: name, parameters: dictionary, numericValue: nil))
     }
 
     override func logPage(_ name: String) {
-        pages.append(RecordedEvent(name: name, parameters: [:], numericValue: nil))
+        let page = RecordedEvent(name: name, parameters: [:], numericValue: nil)
+        state.withLock { $0.pages.append(page) }
     }
 
     override func logPage(_ name: String, withDictionary dictionary: [String: String]) {
-        pages.append(RecordedEvent(name: name, parameters: dictionary, numericValue: nil))
+        let page = RecordedEvent(name: name, parameters: dictionary, numericValue: nil)
+        state.withLock { $0.pages.append(page) }
     }
 
     override func logError(_ error: Error) {
-        errors.append(RecordedError(description: error.localizedDescription, domain: nil, code: nil))
+        let recorded = RecordedError(description: error.localizedDescription, domain: nil, code: nil)
+        state.withLock { $0.errors.append(recorded) }
     }
 
     override func logError(_ error: NSError) {
-        errors.append(RecordedError(description: error.localizedDescription, domain: error.domain, code: error.code))
+        let recorded = RecordedError(description: error.localizedDescription, domain: error.domain, code: error.code)
+        state.withLock { $0.errors.append(recorded) }
     }
 
     override func logException(_ exception: NSException) {
-        exceptions.append(exception.name.rawValue)
+        let name = exception.name.rawValue
+        state.withLock { $0.exceptions.append(name) }
     }
 
     override func logEvent(scope: LolayTrackerScope, action: String) {
         let name = resolveEventName(scope: scope, action: action)
-        events.append(RecordedEvent(name: name, parameters: [:], numericValue: nil))
+        recordEvent(RecordedEvent(name: name, parameters: [:], numericValue: nil))
     }
 
     override func logEvent(scope: LolayTrackerScope, action: String, parameters: [String: String]) {
         let name = resolveEventName(scope: scope, action: action)
-        events.append(RecordedEvent(name: name, parameters: parameters, numericValue: nil))
+        recordEvent(RecordedEvent(name: name, parameters: parameters, numericValue: nil))
     }
 
     override func logEvent(scope: LolayTrackerScope, action: String, parameters: [String: String], numericValue: Double?) {
         let name = resolveEventName(scope: scope, action: action)
-        events.append(RecordedEvent(name: name, parameters: parameters, numericValue: numericValue))
+        recordEvent(RecordedEvent(name: name, parameters: parameters, numericValue: numericValue))
+    }
+
+    private func recordEvent(_ event: RecordedEvent) {
+        state.withLock { $0.events.append(event) }
     }
 }

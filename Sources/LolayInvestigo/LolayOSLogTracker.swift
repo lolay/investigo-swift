@@ -16,15 +16,21 @@
 
 import Foundation
 import os.log
+import Synchronization
 
-public class LolayOSLogTracker: LolayBaseTracker {
-    public var log: OSLog
+public final class LolayOSLogTracker: LolayBaseTracker, @unchecked Sendable {
+    private let logStorage: Mutex<OSLog>
+
+    public var log: OSLog {
+        get { logStorage.withLock { $0 } }
+        set { logStorage.withLock { $0 = newValue } }
+    }
 
     public init(bundleIdentifier: String,
                 naming: LolayTrackerNamingStrategy = LolayDotNotationNaming(),
                 globalScope: LolayTrackerScope? = nil) {
         let className = String(describing: type(of: self))
-        self.log = OSLog(subsystem: bundleIdentifier, category: className)
+        self.logStorage = Mutex(OSLog(subsystem: bundleIdentifier, category: className))
         super.init(naming: naming, globalScope: globalScope)
     }
 

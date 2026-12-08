@@ -15,15 +15,26 @@
 //
 
 import Foundation
+import Synchronization
 
-open class LolayBaseTracker: LolayTracker {
+/// No-op defaults for every `LolayTracker` call, plus `resolveEventName(scope:action:)`.
+///
+/// `@unchecked Sendable` because Swift can't check a non-final class. The base class keeps
+/// its promise by holding `globalScope` in a `Mutex`. A subclass inherits the conformance
+/// without any check, so it must guard its own mutable state the same way.
+open class LolayBaseTracker: LolayTracker, @unchecked Sendable {
     public let naming: LolayTrackerNamingStrategy
-    public var globalScope: LolayTrackerScope?
+    private let globalScopeStorage: Mutex<LolayTrackerScope?>
+
+    public var globalScope: LolayTrackerScope? {
+        get { globalScopeStorage.withLock { $0 } }
+        set { globalScopeStorage.withLock { $0 = newValue } }
+    }
 
     public init(naming: LolayTrackerNamingStrategy = LolayDotNotationNaming(),
                 globalScope: LolayTrackerScope? = nil) {
         self.naming = naming
-        self.globalScope = globalScope
+        self.globalScopeStorage = Mutex(globalScope)
     }
 
     // MARK: - Identity & global parameters (no-ops)

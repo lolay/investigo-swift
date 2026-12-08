@@ -14,4 +14,4 @@
 //  limitations under the License.
 //
 
-public class LolayNoTracker: LolayBaseTracker {}
+public final class LolayNoTracker: LolayBaseTracker, @unchecked Sendable {}

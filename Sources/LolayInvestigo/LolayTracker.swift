@@ -18,10 +18,15 @@ import Foundation
 
 /// A destination for analytics events, errors and identity.
 ///
-/// Trackers are not thread-safe. Create and call them from one thread or actor, normally
-/// the main thread. Mutable state such as a tracker's global scope and parameters is not
-/// synchronized, so setting it while another thread logs an event is a data race.
-public protocol LolayTracker {
+/// Trackers are `Sendable`: call them from any thread, task or actor. Every tracker in this
+/// package guards its mutable state (global scope, global parameters, child trackers) with
+/// a lock, so setting a global parameter while another thread logs an event is safe. Each
+/// call is atomic on its own, but there is no ordering across threads: an event logged
+/// while a parameter changes carries either the old value or the new one.
+///
+/// A conforming type must keep that promise. Hold mutable state behind a lock such as
+/// `Mutex`, and don't call out to other trackers or SDKs while holding it.
+public protocol LolayTracker: Sendable {
     // MARK: - Identity & global parameters (existing)
 
     func setIdentifier(_ identifier: String)

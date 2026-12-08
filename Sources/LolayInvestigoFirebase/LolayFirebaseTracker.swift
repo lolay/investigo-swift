@@ -19,7 +19,7 @@
 import FirebaseAnalytics
 import LolayInvestigo
 
-public class LolayFirebaseTracker: LolayBaseTracker {
+public final class LolayFirebaseTracker: LolayBaseTracker, @unchecked Sendable {
     override public init(naming: LolayTrackerNamingStrategy = LolaySnakeCaseNaming(),
                          globalScope: LolayTrackerScope? = nil) {
         super.init(naming: naming, globalScope: globalScope)
