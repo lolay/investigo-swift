@@ -18,5 +18,16 @@ jobs:
       run: sudo xcode-select -switch /Applications/Xcode_27.0.app
     - name: Xcode Versions
       run: xcodebuild -version -sdk
+    # The point of the split: an app that links only LolayInvestigo links no vendor SDK.
+    # The aggregate scheme below stays green even if one is added back, so check it here.
+    - name: Core Has No Dependencies
+      run: |
+        set -o pipefail
+        swift package describe --type json | python3 -c '
+        import json, sys
+        core = next(t for t in json.load(sys.stdin)["targets"] if t["name"] == "LolayInvestigo")
+        deps = (core.get("product_dependencies") or []) + (core.get("target_dependencies") or [])
+        print("LolayInvestigo dependencies:", deps)
+        sys.exit(1 if deps else 0)'
     - name: Build and Test
       run: set -o pipefail && xcodebuild -scheme LolayInvestigo-Package -sdk iphonesimulator27.0 -destination "platform=iOS Simulator,OS=27.0,name=iPhone 17" clean build test | xcbeautify

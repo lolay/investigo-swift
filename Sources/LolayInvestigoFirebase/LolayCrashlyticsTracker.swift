@@ -42,7 +42,8 @@ public class LolayCrashlyticsTracker: LolayBaseTracker {
     }
 
     override public func removeGlobalParameterForKey(_ key: String) {
-        Crashlytics.crashlytics().setCustomValue("", forKey: key)
+        // nil removes the key; an empty string would leave it on every report with no value.
+        Crashlytics.crashlytics().setCustomValue(nil, forKey: key)
     }
 
     // MARK: - Flat string event API
@@ -52,7 +53,7 @@ public class LolayCrashlyticsTracker: LolayBaseTracker {
     }
 
     override public func logEvent(_ name: String, withDictionary dictionary: [String: String]) {
-        Crashlytics.crashlytics().log(name + " " + dictionary.description)
+        Crashlytics.crashlytics().log(name + " " + Self.formatted(dictionary))
     }
 
     // MARK: - Deprecated
@@ -64,7 +65,7 @@ public class LolayCrashlyticsTracker: LolayBaseTracker {
 
     @available(*, deprecated, message: "Use logEvent(scope:action:parameters:) with a screen scope instead")
     override public func logPage(_ name: String, withDictionary dictionary: [String: String]) {
-        Crashlytics.crashlytics().log(name + "-page" + " " + dictionary.description)
+        Crashlytics.crashlytics().log(name + "-page" + " " + Self.formatted(dictionary))
     }
 
     // MARK: - Error logging
@@ -77,6 +78,14 @@ public class LolayCrashlyticsTracker: LolayBaseTracker {
         Crashlytics.crashlytics().record(error: error)
     }
 
+    /// Records a caught `NSException` as a non-fatal event. The call stack is attached,
+    /// since without it every exception with the same name groups into one issue.
+    override public func logException(_ exception: NSException) {
+        let model = ExceptionModel(name: exception.name.rawValue, reason: exception.reason ?? "")
+        model.stackTrace = exception.callStackReturnAddresses.map { StackFrame(address: $0.uintValue) }
+        Crashlytics.crashlytics().record(exceptionModel: model)
+    }
+
     // MARK: - Structured scope + action API
 
     override public func logEvent(scope: LolayTrackerScope, action: String) {
@@ -87,16 +96,28 @@ public class LolayCrashlyticsTracker: LolayBaseTracker {
     override public func logEvent(scope: LolayTrackerScope, action: String,
                                   parameters: [String: String]) {
         let name = resolveEventName(scope: scope, action: action)
-        Crashlytics.crashlytics().log(name + " " + parameters.description)
+        Crashlytics.crashlytics().log(name + " " + Self.formatted(parameters))
     }
 
     override public func logEvent(scope: LolayTrackerScope, action: String,
                                   parameters: [String: String], numericValue: Double?) {
         let name = resolveEventName(scope: scope, action: action)
         if let numericValue {
-            Crashlytics.crashlytics().log(name + " " + parameters.description + " numericValue=\(numericValue)")
+            Crashlytics.crashlytics().log(name + " " + Self.formatted(parameters) + " numericValue=\(numericValue)")
         } else {
-            Crashlytics.crashlytics().log(name + " " + parameters.description)
+            Crashlytics.crashlytics().log(name + " " + Self.formatted(parameters))
         }
+    }
+
+    // MARK: - Formatting
+
+    /// Formats parameters like `Dictionary.description`, but with the keys sorted so the same
+    /// event produces the same log text on every launch.
+    static func formatted(_ parameters: [String: String]) -> String {
+        if parameters.isEmpty { return "[:]" }
+        let pairs = parameters
+            .sorted { $0.key < $1.key }
+            .map { "\"\($0.key)\": \"\($0.value)\"" }
+        return "[" + pairs.joined(separator: ", ") + "]"
     }
 }

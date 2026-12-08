@@ -18,6 +18,11 @@ import Foundation
 import LolayInvestigo
 import TelemetryDeck
 
+/// Sends events to TelemetryDeck.
+///
+/// Like every tracker, it is not thread-safe: call it from one thread, normally the main
+/// thread. Its global parameters are an unsynchronized dictionary, so setting one while
+/// another thread logs an event is a data race.
 public class LolayTelemetryDeckTracker: LolayBaseTracker {
     private var storedGlobalParameters: [String: String] = [:]
 

@@ -71,6 +71,25 @@ struct LolayCrashlyticsTrackerTests {
         tracker.logError(NSError(domain: "NSError", code: 0))
     }
 
+    @Test func exceptions() {
+        let tracker = LolayCrashlyticsTracker()
+        tracker.logException(NSException(name: .genericException, reason: "Something broke", userInfo: nil))
+        tracker.logException(NSException(name: .genericException, reason: nil, userInfo: nil))
+    }
+
+    @Test func parametersFormatWithSortedKeys() {
+        let text = LolayCrashlyticsTracker.formatted(["b": "2", "a": "1", "c": "3"])
+        #expect(text == #"["a": "1", "b": "2", "c": "3"]"#)
+    }
+
+    @Test func emptyParametersFormatLikeADictionary() {
+        #expect(LolayCrashlyticsTracker.formatted([:]) == "[:]")
+    }
+
+    @Test func oneParameterFormatsLikeADictionary() {
+        #expect(LolayCrashlyticsTracker.formatted(["A": "1"]) == ["A": "1"].description)
+    }
+
     @Test func structuredEvents() {
         let tracker = LolayCrashlyticsTracker()
         tracker.logEvent(scope: "Search", action: "performed")

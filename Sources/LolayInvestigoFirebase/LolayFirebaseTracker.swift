@@ -84,12 +84,17 @@ public class LolayFirebaseTracker: LolayBaseTracker {
     override public func logEvent(scope: LolayTrackerScope, action: String,
                                   parameters: [String: String], numericValue: Double?) {
         let name = resolveEventName(scope: scope, action: action)
+        Analytics.logEvent(name, parameters: Self.eventParameters(parameters, numericValue: numericValue))
+    }
+
+    /// The parameters to send. A numeric value goes under `value` as a number, which is how
+    /// GA4 reads that parameter, and wins over a caller-supplied `value` key.
+    static func eventParameters(_ parameters: [String: String], numericValue: Double?) -> [String: Any] {
+        var merged: [String: Any] = parameters
         if let numericValue {
-            let merged = parameters.merging([AnalyticsParameterValue: String(numericValue)]) { existing, _ in existing }
-            Analytics.logEvent(name, parameters: merged)
-        } else {
-            Analytics.logEvent(name, parameters: parameters)
+            merged[AnalyticsParameterValue] = numericValue
         }
+        return merged
     }
 }
 #endif
