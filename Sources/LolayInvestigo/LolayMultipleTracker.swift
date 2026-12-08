@@ -15,12 +15,43 @@
 //
 
 import Foundation
+import Synchronization
 
-public class LolayMultipleTracker: LolayBaseTracker {
-    public var trackers: [LolayTracker]
+/// Forwards every call to each child tracker in order.
+///
+/// Each call forwards to the children as they were when it started; replacing `trackers`
+/// mid-call affects the next call. A fan-out isn't atomic across children, so an event
+/// logged while `setGlobalParameters` runs can reach one child before the update and
+/// another after it, and two concurrent changes can leave children with different values.
+/// Change global parameters and the scope from one place.
+public final class LolayMultipleTracker: LolayBaseTracker, @unchecked Sendable {
+    private let trackersStorage: Mutex<[LolayTracker]>
+
+    /// Reading or replacing the whole array is atomic. A read-modify-write such as
+    /// `trackers.append(_:)` is a separate read and write, so two concurrent ones can lose
+    /// an update: change the children from one place, normally at setup.
+    public var trackers: [LolayTracker] {
+        get { trackersStorage.withLock { $0 } }
+        set { trackersStorage.withLock { $0 = newValue } }
+    }
+
+    /// Setting it sets the same scope on every current child, since each child names its
+    /// own events. Children added later keep their own scope, and a child's scope can still
+    /// be set on the child. Like any fan-out, two concurrent sets can leave children with
+    /// different values.
+    override public var globalScope: LolayTrackerScope? {
+        get { super.globalScope }
+        set {
+            super.globalScope = newValue
+            for tracker in trackers {
+                var child = tracker
+                child.globalScope = newValue
+            }
+        }
+    }
 
     public init(_ trackers: LolayTracker...) {
-        self.trackers = trackers
+        self.trackersStorage = Mutex(trackers)
         super.init()
     }
 
@@ -51,18 +82,21 @@ public class LolayMultipleTracker: LolayBaseTracker {
     }
 
     override public func setGlobalParameters(_ globalParameters: [String: String]) {
+        super.setGlobalParameters(globalParameters)
         for tracker in trackers {
             tracker.setGlobalParameters(globalParameters)
         }
     }
 
     override public func setGlobalParameter(_ value: String, forKey key: String) {
+        super.setGlobalParameter(value, forKey: key)
         for tracker in trackers {
             tracker.setGlobalParameter(value, forKey: key)
         }
     }
 
     override public func removeGlobalParameterForKey(_ key: String) {
+        super.removeGlobalParameterForKey(key)
         for tracker in trackers {
             tracker.removeGlobalParameterForKey(key)
         }

@@ -18,18 +18,30 @@ import Foundation
 
 /// A destination for analytics events, errors and identity.
 ///
-/// Trackers are not thread-safe. Create and call them from one thread or actor, normally
-/// the main thread. Mutable state such as a tracker's global scope and parameters is not
-/// synchronized, so setting it while another thread logs an event is a data race.
-public protocol LolayTracker {
+/// Trackers are `Sendable`: call them from any thread, task or actor. Every tracker in this
+/// package guards its mutable state (global scope, global parameters, child trackers) with
+/// a lock, so setting a global parameter while another thread logs an event is safe. A call
+/// to a single tracker is atomic, but there is no ordering across threads: an event logged
+/// while a parameter changes carries either the old value or the new one. A
+/// `LolayMultipleTracker` fan-out isn't atomic across its children.
+///
+/// A conforming type must keep that promise. Hold mutable state behind a lock such as
+/// `Mutex`, and don't call out to other trackers or SDKs while holding that lock. A lock
+/// that only orders calls to a destination, and guards no state, can be held across them.
+public protocol LolayTracker: Sendable {
     // MARK: - Identity & global parameters (existing)
 
     func setIdentifier(_ identifier: String)
     func setVersion(_ version: String)
     func setEmail(_ email: String)
     func setName(_ name: String)
+    /// Replaces every global parameter. Global parameters go on every event, page and error
+    /// a tracker sends, in whatever form its destination can filter on; an event's own
+    /// parameter wins over a global one with the same key.
     func setGlobalParameters(_ globalParameters: [String: String])
+    /// Adds or replaces one global parameter.
     func setGlobalParameter(_ value: String, forKey key: String)
+    /// Removes one global parameter.
     func removeGlobalParameterForKey(_ key: String)
 
     // MARK: - Flat string event API (existing)

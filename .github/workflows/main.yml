@@ -29,5 +29,6 @@ jobs:
         deps = (core.get("product_dependencies") or []) + (core.get("target_dependencies") or [])
         print("LolayInvestigo dependencies:", deps)
         sys.exit(1 if deps else 0)'
+    # Thread Sanitizer, so the concurrency tests fail on a data race instead of passing by luck.
     - name: Build and Test
-      run: set -o pipefail && xcodebuild -scheme LolayInvestigo-Package -sdk iphonesimulator27.0 -destination "platform=iOS Simulator,OS=27.0,name=iPhone 17" clean build test | xcbeautify
+      run: set -o pipefail && xcodebuild -scheme LolayInvestigo-Package -sdk iphonesimulator27.0 -destination "platform=iOS Simulator,OS=27.0,name=iPhone 17" -enableThreadSanitizer YES clean build test | xcbeautify

@@ -147,6 +147,40 @@ struct LolayMultipleTrackerTests {
         #expect(child2.events[0].name == "lifecycle_launched")
     }
 
+    @Test func globalScopeReachesChildren() {
+        let child1 = RecordingTracker(naming: LolayDotNotationNaming())
+        let child2 = RecordingTracker(naming: LolaySnakeCaseNaming(), globalScope: "Old")
+        let multi = LolayMultipleTracker(child1, child2)
+
+        multi.globalScope = "App"
+        multi.logEvent(scope: "Search", action: "performed")
+
+        #expect(multi.globalScope?.components == ["App"])
+        #expect(child1.events.map(\.name) == ["App.Search.performed"])
+        #expect(child2.events.map(\.name) == ["app_search_performed"])
+    }
+
+    @Test func clearingGlobalScopeClearsChildren() {
+        let child = RecordingTracker(naming: LolayDotNotationNaming(), globalScope: "App")
+        let multi = LolayMultipleTracker(child)
+
+        multi.globalScope = nil
+        multi.logEvent(scope: "Search", action: "performed")
+
+        #expect(child.events.map(\.name) == ["Search.performed"])
+    }
+
+    @Test func childrenAddedLaterKeepTheirScope() {
+        let multi = LolayMultipleTracker()
+        multi.globalScope = "App"
+        let child = RecordingTracker(naming: LolayDotNotationNaming(), globalScope: "Own")
+        multi.trackers = [child]
+
+        multi.logEvent(scope: "Search", action: "performed")
+
+        #expect(child.events.map(\.name) == ["Own.Search.performed"])
+    }
+
     @Test func delegatesStructuredEventWithParameters() {
         let child = RecordingTracker(naming: LolayDotNotationNaming())
         let multi = LolayMultipleTracker(child)

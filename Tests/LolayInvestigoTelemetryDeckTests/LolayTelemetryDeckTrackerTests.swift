@@ -112,6 +112,39 @@ struct LolayTelemetryDeckTrackerTests {
                          numericValue: nil)
     }
 
+    // The race the lock fixes: a global parameter written while events merge it in. Run
+    // under Thread Sanitizer in CI; without it a racing dictionary rarely crashes on cue.
+    @Test func globalParameterWritesRaceWithEvents() async {
+        let tracker = LolayTelemetryDeckTracker(appID: Self.dummyAppID)
+        tracker.setGlobalParameter("start", forKey: "plan")
+        let merged = await withTaskGroup(of: [[String: String]].self) { group in
+            for task in 0..<50 {
+                group.addTask {
+                    var merged: [[String: String]] = []
+                    for call in 0..<100 {
+                        if (task + call).isMultiple(of: 2) {
+                            tracker.setGlobalParameter(call.isMultiple(of: 3) ? "free" : "pro", forKey: "plan")
+                            tracker.setIdentifier("user-\(task)")
+                            tracker.setGlobalParameters(["plan": "pro", "task": String(task)])
+                            tracker.removeGlobalParameterForKey("task")
+                        } else {
+                            merged.append(tracker.mergedParameters(["call": String(call)]))
+                        }
+                        // A few real signals, so the SDK path runs concurrently too.
+                        if call.isMultiple(of: 25) {
+                            tracker.logEvent(scope: "Search", action: "performed", parameters: ["call": String(call)])
+                        }
+                    }
+                    return merged
+                }
+            }
+            return await group.reduce(into: []) { $0 += $1 }
+        }
+        #expect(!merged.isEmpty)
+        #expect(merged.allSatisfy { $0["call"] != nil })
+        #expect(merged.allSatisfy { ["start", "free", "pro"].contains($0["plan"] ?? "") })
+    }
+
     @Test func structuredEventWithNumericValue() {
         let tracker = LolayTelemetryDeckTracker(appID: Self.dummyAppID)
         tracker.logEvent(scope: "Index", action: "snapshot",

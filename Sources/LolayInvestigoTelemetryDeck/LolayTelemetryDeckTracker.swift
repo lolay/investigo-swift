@@ -20,11 +20,9 @@ import TelemetryDeck
 
 /// Sends events to TelemetryDeck.
 ///
-/// Like every tracker, it is not thread-safe: call it from one thread, normally the main
-/// thread. Its global parameters are an unsynchronized dictionary, so setting one while
-/// another thread logs an event is a data race.
-public class LolayTelemetryDeckTracker: LolayBaseTracker {
-    private var storedGlobalParameters: [String: String] = [:]
+/// Safe to call from any thread. Every signal carries the global parameters as signal
+/// parameters, merged from a snapshot, so the SDK is never called with a lock held.
+public final class LolayTelemetryDeckTracker: LolayBaseTracker, @unchecked Sendable {
 
     /// The value TelemetryDeck stamps on every signal as `isTestMode`, read back from
     /// the SDK configuration after any override. Maps to the SDK's `testMode`.
@@ -54,25 +52,12 @@ public class LolayTelemetryDeckTracker: LolayBaseTracker {
     // MARK: - Identity
 
     override public func setIdentifier(_ identifier: String) {
-        TelemetryDeck.updateDefaultUserID(to: identifier)
-    }
-
-    // MARK: - Global parameters
-
-    override public func setGlobalParameters(_ globalParameters: [String: String]) {
-        storedGlobalParameters = globalParameters
-    }
-
-    override public func setGlobalParameter(_ value: String, forKey key: String) {
-        storedGlobalParameters[key] = value
-    }
-
-    override public func removeGlobalParameterForKey(_ key: String) {
-        storedGlobalParameters.removeValue(forKey: key)
-    }
-
-    private func mergedParameters(_ parameters: [String: String] = [:]) -> [String: String] {
-        storedGlobalParameters.merging(parameters) { _, perEvent in perEvent }
+        // TelemetryDeck keeps the default user in an unguarded property that it reads on the
+        // main queue as it processes each signal, so write it there too. Signals queue onto
+        // main the same way, so ones logged after this call still carry the new identifier.
+        DispatchQueue.main.async {
+            TelemetryDeck.updateDefaultUserID(to: identifier)
+        }
     }
 
     // MARK: - Flat string event API
