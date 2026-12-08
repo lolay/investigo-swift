@@ -82,8 +82,14 @@ public class LolayCrashlyticsTracker: LolayBaseTracker {
     /// since without it every exception with the same name groups into one issue.
     override public func logException(_ exception: NSException) {
         let model = ExceptionModel(name: exception.name.rawValue, reason: exception.reason ?? "")
-        model.stackTrace = exception.callStackReturnAddresses.map { StackFrame(address: $0.uintValue) }
+        model.stackTrace = Self.callStackAddresses(of: exception).map { StackFrame(address: $0.uintValue) }
         Crashlytics.crashlytics().record(exceptionModel: model)
+    }
+
+    /// The exception's own call stack, or the current one when it was never raised and has none.
+    static func callStackAddresses(of exception: NSException) -> [NSNumber] {
+        let own = exception.callStackReturnAddresses
+        return own.isEmpty ? Thread.callStackReturnAddresses : own
     }
 
     // MARK: - Structured scope + action API
@@ -117,7 +123,7 @@ public class LolayCrashlyticsTracker: LolayBaseTracker {
         if parameters.isEmpty { return "[:]" }
         let pairs = parameters
             .sorted { $0.key < $1.key }
-            .map { "\"\($0.key)\": \"\($0.value)\"" }
+            .map { "\(String(reflecting: $0.key)): \(String(reflecting: $0.value))" }
         return "[" + pairs.joined(separator: ", ") + "]"
     }
 }

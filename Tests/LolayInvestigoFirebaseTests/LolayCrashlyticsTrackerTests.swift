@@ -77,6 +77,17 @@ struct LolayCrashlyticsTrackerTests {
         tracker.logException(NSException(name: .genericException, reason: nil, userInfo: nil))
     }
 
+    @Test func anExceptionThatWasNeverRaisedUsesTheCurrentCallStack() {
+        let exception = NSException(name: .genericException, reason: "Never raised", userInfo: nil)
+        #expect(exception.callStackReturnAddresses.isEmpty)
+        #expect(!LolayCrashlyticsTracker.callStackAddresses(of: exception).isEmpty)
+    }
+
+    @Test func parametersEscapeLikeADictionary() {
+        let parameters = ["k": "say \"hi\"\nbye"]
+        #expect(LolayCrashlyticsTracker.formatted(parameters) == parameters.description)
+    }
+
     @Test func parametersFormatWithSortedKeys() {
         let text = LolayCrashlyticsTracker.formatted(["b": "2", "a": "1", "c": "3"])
         #expect(text == #"["a": "1", "b": "2", "c": "3"]"#)
