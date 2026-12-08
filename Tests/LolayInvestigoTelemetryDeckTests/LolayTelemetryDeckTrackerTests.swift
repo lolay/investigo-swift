@@ -124,6 +124,7 @@ struct LolayTelemetryDeckTrackerTests {
                     for call in 0..<100 {
                         if (task + call).isMultiple(of: 2) {
                             tracker.setGlobalParameter(call.isMultiple(of: 3) ? "free" : "pro", forKey: "plan")
+                            tracker.setIdentifier("user-\(task)")
                             tracker.setGlobalParameters(["plan": "pro", "task": String(task)])
                             tracker.removeGlobalParameterForKey("task")
                         } else {

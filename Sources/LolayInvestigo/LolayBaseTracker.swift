@@ -26,6 +26,7 @@ open class LolayBaseTracker: LolayTracker, @unchecked Sendable {
     public let naming: LolayTrackerNamingStrategy
     private let globalScopeStorage: Mutex<LolayTrackerScope?>
 
+    /// Reading or replacing it is atomic; a read-modify-write isn't.
     public var globalScope: LolayTrackerScope? {
         get { globalScopeStorage.withLock { $0 } }
         set { globalScopeStorage.withLock { $0 = newValue } }

@@ -55,7 +55,12 @@ public final class LolayTelemetryDeckTracker: LolayBaseTracker, @unchecked Senda
     // MARK: - Identity
 
     override public func setIdentifier(_ identifier: String) {
-        TelemetryDeck.updateDefaultUserID(to: identifier)
+        // TelemetryDeck keeps the default user in an unguarded property that it reads on the
+        // main queue as it processes each signal, so write it there too. Signals queue onto
+        // main the same way, so ones logged after this call still carry the new identifier.
+        DispatchQueue.main.async {
+            TelemetryDeck.updateDefaultUserID(to: identifier)
+        }
     }
 
     // MARK: - Global parameters

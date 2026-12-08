@@ -20,9 +20,10 @@ import Foundation
 ///
 /// Trackers are `Sendable`: call them from any thread, task or actor. Every tracker in this
 /// package guards its mutable state (global scope, global parameters, child trackers) with
-/// a lock, so setting a global parameter while another thread logs an event is safe. Each
-/// call is atomic on its own, but there is no ordering across threads: an event logged
-/// while a parameter changes carries either the old value or the new one.
+/// a lock, so setting a global parameter while another thread logs an event is safe. A call
+/// to a single tracker is atomic, but there is no ordering across threads: an event logged
+/// while a parameter changes carries either the old value or the new one. A
+/// `LolayMultipleTracker` fan-out isn't atomic across its children.
 ///
 /// A conforming type must keep that promise. Hold mutable state behind a lock such as
 /// `Mutex`, and don't call out to other trackers or SDKs while holding it.

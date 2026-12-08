@@ -26,6 +26,9 @@ import Synchronization
 public final class LolayMultipleTracker: LolayBaseTracker, @unchecked Sendable {
     private let trackersStorage: Mutex<[LolayTracker]>
 
+    /// Reading or replacing the whole array is atomic. A read-modify-write such as
+    /// `trackers.append(_:)` is a separate read and write, so two concurrent ones can lose
+    /// an update: change the children from one place, normally at setup.
     public var trackers: [LolayTracker] {
         get { trackersStorage.withLock { $0 } }
         set { trackersStorage.withLock { $0 = newValue } }
