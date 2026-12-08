@@ -90,6 +90,9 @@ trackers `Sendable`. The tracker methods are unchanged.
 5. Delete the `nonisolated(unsafe)` or `@unchecked Sendable` workarounds that existed
    only because trackers weren't `Sendable`.
 
+Setting `globalScope` on a `LolayMultipleTracker` now sets it on each of its current
+children. Before 7.0.0 it did nothing, and each child kept the scope it was created with.
+
 An app that used only `LolayOSLogTracker` and kept no tracker types of its own changes
 nothing and stops linking Firebase and TelemetryDeck. The concrete trackers are now
 `final`; they were never subclassable outside the package.

@@ -58,6 +58,7 @@ struct LolayConcurrencyTests {
                     for call in 0..<Self.callsPerTask {
                         multi.logEvent(scope: "Search", action: "performed", parameters: ["call": String(call)])
                         multi.setGlobalParameter(String(call), forKey: "key\(task % 5)")
+                        multi.globalScope = call.isMultiple(of: 3) ? "A" : "B"
                         // Same children, new order: every event must still reach both.
                         multi.trackers = call.isMultiple(of: 2) ? [first, second] : [second, first]
                     }
@@ -69,6 +70,7 @@ struct LolayConcurrencyTests {
         #expect(first.events.count == expected)
         #expect(second.events.count == expected)
         #expect(first.globalParams.keys.sorted() == ["key0", "key1", "key2", "key3", "key4"])
+        #expect(first.events.allSatisfy { $0.name == "A.Search.performed" || $0.name == "B.Search.performed" || $0.name == "Search.performed" })
     }
 
     @Test func trackersCrossIsolationBoundaries() async {

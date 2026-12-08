@@ -34,6 +34,21 @@ public final class LolayMultipleTracker: LolayBaseTracker, @unchecked Sendable {
         set { trackersStorage.withLock { $0 = newValue } }
     }
 
+    /// Setting it sets the same scope on every current child, since each child names its
+    /// own events. Children added later keep their own scope, and a child's scope can still
+    /// be set on the child. Like any fan-out, two concurrent sets can leave children with
+    /// different values.
+    override public var globalScope: LolayTrackerScope? {
+        get { super.globalScope }
+        set {
+            super.globalScope = newValue
+            for tracker in trackers {
+                var child = tracker
+                child.globalScope = newValue
+            }
+        }
+    }
+
     public init(_ trackers: LolayTracker...) {
         self.trackersStorage = Mutex(trackers)
         super.init()
